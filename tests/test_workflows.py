@@ -41,11 +41,28 @@ def workflows(request, cookies_session):
 
 
 @pytest.mark.parametrize("variant", BAKE_VARIANTS)
-def test_deploy_job_rendered_only_with_heroku(cookies_session, variant):
+def test_deploy_jobs_match_the_chosen_platforms(cookies_session, variant):
     context = BAKE_VARIANTS[variant]
     (ci,) = _bake_workflows(cookies_session, context)
     jobs = set(load_workflow(ci)["jobs"])
-    assert jobs == ({"test-job", "deploy"} if context["heroku_app_name"] else {"test-job"})
+    expected = {"test-job"}
+    if context["heroku_app_name"]:
+        expected.add("deploy")
+    if context["is_aws_app"]:
+        expected.add("deploy-aws")
+    assert jobs == expected
+
+
+def test_aws_deploy_uses_oidc_and_waits_for_configuration(cookies_session):
+    (ci,) = _bake_workflows(cookies_session, {**DEFAULT_CONTEXT, "is_aws_app": True})
+    job = load_workflow(ci)["jobs"]["deploy-aws"]
+    assert job["needs"] == ["test-job"]
+    assert job["permissions"] == {"contents": "read", "id-token": "write"}
+    # Skipped, not failed, until the repository variables are set.
+    assert job["if"] == "github.ref == 'refs/heads/prod' && vars.AWS_DEPLOY_ROLE_ARN != ''"
+    credentials = job["steps"][0]["with"]
+    assert credentials["role-to-assume"] == "${{ vars.AWS_DEPLOY_ROLE_ARN }}"
+    assert "aws-access-key-id" not in credentials
 
 
 def test_every_action_is_pinned_to_a_commit_sha(workflows):

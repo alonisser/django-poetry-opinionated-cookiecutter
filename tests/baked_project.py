@@ -26,13 +26,12 @@ ENVIRONMENTS = {
 _LEAKY_PREFIXES = ("DJANGO_", "DATABASE_URL", "S3_STORAGE", "USER_TZ")
 
 
-def _poetry_env() -> dict[str, str]:
-    """`uv run` exports VIRTUAL_ENV, which Poetry would otherwise install into."""
-    env = {
+def _isolated_env() -> dict[str, str]:
+    """`uv run` exports VIRTUAL_ENV for the template's own tooling venv; never reuse it."""
+    return {
         key: value for key, value in os.environ.items()
         if key != "VIRTUAL_ENV" and not key.startswith(_LEAKY_PREFIXES)
     }
-    return {**env, "POETRY_VIRTUALENVS_IN_PROJECT": "1"}
 
 
 @dataclass(frozen=True)
@@ -53,8 +52,8 @@ class BakedProject:
 
     def run(self, *args: str, environment: str | None = "Development") -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["poetry", "run", *args], cwd=self.path, env={**_poetry_env(), **self.settings_env(environment)},
-            capture_output=True, text=True,
+            ["uv", "run", "--no-sync", *args], cwd=self.path,
+            env={**_isolated_env(), **self.settings_env(environment)}, capture_output=True, text=True,
         )
 
     def shell_json(self, code: str, environment: str | None = "Development"):
@@ -63,12 +62,12 @@ class BakedProject:
         assert result.returncode == 0, result.stdout + result.stderr
         return json.loads(result.stdout.strip().splitlines()[-1])
 
-    def install(self, python_bin: str) -> None:
-        for command in (["poetry", "env", "use", python_bin], ["poetry", "install", "--no-interaction"]):
-            result = subprocess.run(command, cwd=self.path, env=_poetry_env(), capture_output=True, text=True)
-            assert result.returncode == 0, result.stdout + result.stderr
-        # The baked project must get its own venv, never the venv running these tests.
-        env_path = subprocess.run(
-            ["poetry", "env", "info", "--path"], cwd=self.path, env=_poetry_env(), capture_output=True, text=True
+    def install(self, python_version: str) -> None:
+        result = subprocess.run(
+            ["uv", "sync", "--locked", "--python", python_version], cwd=self.path,
+            env=_isolated_env(), capture_output=True, text=True,
         )
-        assert env_path.stdout.strip() == str(self.path / ".venv"), env_path.stdout + env_path.stderr
+        assert result.returncode == 0, result.stdout + result.stderr
+        # The baked project must get its own venv, never the venv running these tests.
+        prefix = self.run("python", "-c", "import sys; print(sys.prefix)")
+        assert prefix.stdout.strip() == str(self.path / ".venv"), prefix.stdout + prefix.stderr
