@@ -4,3 +4,4 @@ __pycache__
 /static
 .testvenv/
 .pytest_cache/
+.claude/agent-memory/
