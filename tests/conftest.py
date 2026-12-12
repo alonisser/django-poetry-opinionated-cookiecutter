@@ -1,6 +1,9 @@
 import os
+import shutil
+import sys
 
 import pytest
+from baked_project import BakedProject
 
 # The default cookiecutter context used by most tests. `project_name` is the only
 # required key (it is `null` in cookiecutter.json).
@@ -28,3 +31,19 @@ def _redirect_cookiecutter_replay(tmp_path_factory):
         os.environ.pop("COOKIECUTTER_CONFIG", None)
     else:
         os.environ["COOKIECUTTER_CONFIG"] = previous
+
+
+@pytest.fixture(scope="session")
+def installed_project(cookies_session):
+    """Bake once per session and install the generated project's dependencies."""
+    if shutil.which("poetry") is None:
+        pytest.skip("poetry is not installed")
+    # Bake against the running interpreter so the project's python constraint matches it.
+    running_python = f"{sys.version_info.major}.{sys.version_info.minor}"
+    result = cookies_session.bake(
+        extra_context={"project_name": "smoke_project", "python_version": running_python}
+    )
+    assert result.exit_code == 0, result.exception
+    project = BakedProject(path=result.project_path, slug="smoke_project")
+    project.install(os.environ.get("SMOKE_PYTHON", sys.executable))
+    return project
