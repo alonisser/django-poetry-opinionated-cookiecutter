@@ -4,8 +4,8 @@
 
 ## Opinionated means:
 
-* Recent Python and Django: the `python_version` and `django_version` options (MAJOR.MINOR) default to
-  the versions in `cookiecutter.json`
+* Recent Python and Django: the `python_version` option (MAJOR.MINOR, default in `cookiecutter.json`)
+  picks Python; the generated `pyproject.toml` pins one Django minor series
 
 * Using [uv](https://docs.astral.sh/uv/) to manage Python, dependencies, lint and format (ruff)
 
@@ -79,9 +79,9 @@ cookiecutter and verifies a generated project is sane. There are two tiers:
 
 CI runs the suite for every entry of a Python × Django matrix in
 `.github/workflows/test-template.yml`. To test another version, add it to the
-matrix; locally, run under that Python and set `SMOKE_DJANGO_VERSION`. A Django
-series with only pre-releases out also needs `UV_PRERELEASE=allow`, because
-`Django==X.Y.*` matches final releases only.
+matrix. A Django entry other than the template's pin is swapped into the generated
+project with `uv add "Django>=X.Ya0,<X.Y+1"` (a pre-release when no final release
+exists yet). Locally, run under that Python and set `SMOKE_DJANGO_VERSION=X.Y`.
 
 The test tooling is managed with [uv](https://docs.astral.sh/uv/). The Python
 version comes from `.python-version` and the dependencies from `uv.lock`:

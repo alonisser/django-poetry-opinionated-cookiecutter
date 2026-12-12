@@ -5,7 +5,7 @@ This is an opinionated Django REST API project using uv for Python, dependency m
 ## Project Overview
 
 - uv for Python, dependency management and tooling
-- Python {{cookiecutter.python_version}} and Django {{cookiecutter.django_version}} with Django REST Framework
+- Python {{cookiecutter.python_version}} and Django (one minor series, pinned in pyproject.toml) with Django REST Framework
 - PostgreSQL as the default database
 - django-environ settings, environment selected by `DJANGO_ENV`
 - AWS deployment support (ECS, S3) and Heroku deployment option
@@ -14,7 +14,7 @@ This is an opinionated Django REST API project using uv for Python, dependency m
 
 ## Key Technologies
 
-- **Backend**: Django {{cookiecutter.django_version}}, Django REST Framework
+- **Backend**: Django, Django REST Framework
 - **Database**: PostgreSQL (via psycopg 3.3+)
 - **Package Management**: uv (`pyproject.toml` + `uv.lock`)
 - **Configuration**: django-environ (one `settings.py`, environment selected by `DJANGO_ENV`)

@@ -72,7 +72,7 @@ service = ServiceLocator.get_service("my_service")
 ## Technology Stack Details
 
 ### Core Framework
-- **Django {{cookiecutter.django_version}}**: pinned to the minor series in pyproject.toml (`Django=={{cookiecutter.django_version}}.*`)
+- **Django**: pinned to one minor series in pyproject.toml
 - **Python {{cookiecutter.python_version}}**: pinned in `.python-version`
 
 ### REST API Stack
