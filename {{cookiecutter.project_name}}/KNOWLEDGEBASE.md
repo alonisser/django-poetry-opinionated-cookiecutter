@@ -370,12 +370,12 @@ This project includes django-import-export:
 ## Maintenance Notes
 
 ### Dependency Updates
-- Django is pinned to ^5.2 (will accept 5.x updates)
-- PostgreSQL version in docker-compose and CI: 18
+- `pyproject.toml` holds lower bounds only; `uv.lock` pins the exact versions
+- The PostgreSQL image is set in docker-compose.yml; CI uses the same image (enforced by the template's tests)
 - Regularly update dependencies via `uv lock --upgrade` (Dependabot also opens PRs)
 
 ### Testing
-- Default test command: `python manage.py test -v 3`
+- Default test command: `uv run pytest` (pyproject.toml selects the Testing configuration)
 - Uses Testing configuration (fast password hasher)
 - Requires PostgreSQL service running
 - GitHub Actions provides PostgreSQL 16 service container
