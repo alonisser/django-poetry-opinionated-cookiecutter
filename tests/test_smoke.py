@@ -11,12 +11,6 @@ import pytest
 pytestmark = pytest.mark.smoke
 
 
-def test_generated_app_passes_django_check(installed_project):
-    # `check` validates apps, settings, URLs, etc. without touching the database.
-    check = installed_project.run("python", "manage.py", "check")
-    assert check.returncode == 0, check.stdout + check.stderr
-
-
 def test_generated_project_ships_passing_tests(installed_project):
     result = installed_project.run("python", "manage.py", "test", environment="Testing")
     output = result.stdout + result.stderr

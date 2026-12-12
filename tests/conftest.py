@@ -33,17 +33,26 @@ def _redirect_cookiecutter_replay(tmp_path_factory):
         os.environ["COOKIECUTTER_CONFIG"] = previous
 
 
-@pytest.fixture(scope="session")
-def installed_project(cookies_session):
-    """Bake once per session and install the generated project's dependencies."""
+# Template variants whose generated settings differ.
+SMOKE_VARIANTS = {
+    "default": {"project_name": "smoke_project"},
+    "heroku": {"project_name": "smoke_heroku", "heroku_app_name": "smoke-heroku"},
+}
+
+
+@pytest.fixture(scope="session", params=SMOKE_VARIANTS)
+def installed_project(request, cookies_session):
+    """Bake each variant once per session and install the generated project's dependencies."""
     if shutil.which("poetry") is None:
         pytest.skip("poetry is not installed")
     # Bake against the running interpreter so the project's python constraint matches it.
     running_python = f"{sys.version_info.major}.{sys.version_info.minor}"
     result = cookies_session.bake(
-        extra_context={"project_name": "smoke_project", "python_version": running_python}
+        extra_context={**SMOKE_VARIANTS[request.param], "python_version": running_python}
     )
     assert result.exit_code == 0, result.exception
-    project = BakedProject(path=result.project_path, slug="smoke_project")
+    project = BakedProject(
+        path=result.project_path, slug=result.context["__project_slug"], variant=request.param
+    )
     project.install(os.environ.get("SMOKE_PYTHON", sys.executable))
     return project
