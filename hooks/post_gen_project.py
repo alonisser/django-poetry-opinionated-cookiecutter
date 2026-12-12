@@ -17,8 +17,9 @@ def remove_unused_paths():
             os.unlink(path) if os.path.isfile(path) else os.rmdir(path)
 
 
-# These only make sense for a project that already has a lockfile.
-INHERITED_LOCK_MODES = ("UV_LOCKED", "UV_FROZEN")
+# Lock modes only make sense for a project that already has a lockfile, and the
+# project's own .python-version must pick its Python (CI's setup-uv exports UV_PYTHON).
+INHERITED_UV_SETTINGS = ("UV_LOCKED", "UV_FROZEN", "UV_PYTHON")
 
 
 def lock_dependencies():
@@ -26,7 +27,7 @@ def lock_dependencies():
     uv = shutil.which("uv")
     if uv is None:
         sys.exit("ERROR: uv is required to generate this project: https://docs.astral.sh/uv/")
-    env = {key: value for key, value in os.environ.items() if key not in INHERITED_LOCK_MODES}
+    env = {key: value for key, value in os.environ.items() if key not in INHERITED_UV_SETTINGS}
     # uv's own progress and errors stream straight to the terminal.
     if subprocess.run([uv, "lock"], env=env).returncode != 0:
         sys.exit(
