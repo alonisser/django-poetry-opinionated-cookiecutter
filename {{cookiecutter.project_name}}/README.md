@@ -10,9 +10,9 @@ Common practice middlewares (timezones, querycount)
 ## setup
 ### Setup for development
 
-1. Python virtual environment:   
-We are using poetry to manage the projects dependencies.   
-   **Install Poetry** - https://python-poetry.org/docs/#installation
+1. Python and dependencies:   
+We use [uv](https://docs.astral.sh/uv/) to manage Python, the virtual environment and the dependencies.   
+   **Install uv** - https://docs.astral.sh/uv/getting-started/installation/
         
 
 2. Get the code:    
@@ -23,22 +23,15 @@ Clone this project
    
 
 3. Install dependencies:    
-enter projects directory and install dependencies using Poetry. Poetry will look for pyproject.toml file
+enter the project directory and sync. uv installs the Python version from `.python-version`
+and the exact dependencies from `uv.lock` into `.venv`
    ```bash
       cd {{cookiecutter.project_name}}
-      poetry install
+      uv sync
    ```
-      Activate the virtual environment:
-   ```bash
-      poetry shell
-   ```
-
-      > **Note:** If you're using Poetry version 2.0.0 or later:
-      > - Install the [poetry-plugin-shell](https://github.com/python-poetry/poetry-plugin-shell), or
-      > - Use `poetry env activate` to get the activation command
    
 ---
-### From this point in the setup you should run the commands while you are inside the virtual env / poetry shell 
+### From this point, prefix commands with `uv run` (or activate `.venv`)
 
 ---
 
@@ -69,23 +62,33 @@ We are currently using postgres. You need to set up a user,
    `exit`
    * Now you can migrate the data:
    ```   
-   python manage.py migrate   
+   uv run python manage.py migrate   
    ```   
 
 5. Create a superuser for yourself to start working
     ```
-    python manage.py createsuperuser 
+    uv run python manage.py createsuperuser 
    ```
 
 6. Run the dev server
     ```
-   python manage.py runserver
+   uv run python manage.py runserver
    ```
  
-### tests
+### tests, lint and format
 
 ```bash
-poetry run python manage.py test
+uv run pytest
+uv run ruff check .
+uv run ruff format .
+```
+
+### dependencies
+
+```bash
+uv add <package>          # runtime dependency
+uv add --dev <package>    # dev-only dependency
+uv lock --upgrade         # refresh uv.lock to the newest allowed versions
 ```
 ## Production
 
