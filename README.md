@@ -74,8 +74,20 @@ cookiecutter and verifies a generated project is sane. There are two tiers:
   `uv sync --locked`, and then, **without a database**, check every settings
   environment (Development, Testing, Staging, Production): system checks, the
   settings each one resolves to, the HTTP routes, and the WSGI/ASGI entry points.
-  They also run the generated project's own tests against a throwaway Postgres
-  container (`docker` marker; skipped without Docker). These need network access.
+  These need network access.
+* **Database tests** (`database` marker) – run the generated project's own tests
+  against the Postgres in `SMOKE_DATABASE_URL`. Locally they are skipped without it;
+  in CI (a `db` service in the workflow) they fail without it:
+
+  ```
+  docker compose up -d db
+  SMOKE_DATABASE_URL=postgresql://smoke:smoke@127.0.0.1:5434/smoke uv run pytest
+  ```
+
+  The root `docker-compose.yml`, the template CI and the generated project's compose
+  use the same Postgres image; a test keeps them equal.
+* **Docker tests** (`docker` marker) – build the generated image and run
+  `manage.py check` in it; skipped without a docker daemon.
 
 CI runs the suite for every entry of a Python × Django matrix in
 `.github/workflows/test-template.yml`. To test another version, add it to the
