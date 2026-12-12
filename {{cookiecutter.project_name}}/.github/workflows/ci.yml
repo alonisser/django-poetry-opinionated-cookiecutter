@@ -1,13 +1,15 @@
 name: CI pipeline
-# Branch pushes are covered by the pull_request trigger, so push only runs on the default branches.
+# Branch pushes (including dependabot/**) are covered by the pull_request trigger,
+# so push only runs on the deploy branches.
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, prod]
   pull_request:
 
 {% raw %}concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs only, so a deploy on a pushed branch is never cut off.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 {% endraw %}
 permissions:
   contents: read
@@ -104,7 +106,10 @@ jobs:
 #        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
 #        with:
 #          aws-region: "eu-west-1"
-#          role-to-assume: "YOUR_DEPLOY_ROLE_ARN" # An IAM role trusting GitHub OIDC that may call codepipeline:StartPipelineExecution
+#          role-to-assume: "YOUR_DEPLOY_ROLE_ARN" # IAM role allowed to call codepipeline:StartPipelineExecution
+#          role-session-name: "github-deploy"
+#          # The role trust policy MUST pin token.actions.githubusercontent.com:sub to
+#          # "repo:YOUR_ORG/YOUR_REPO:ref:refs/heads/prod"; checking only `aud` lets any repo assume it.
 #      - name: Trigger AWS CodePipeline
 #        run: aws codepipeline start-pipeline-execution --name "YOUR_PIPELINE_NAME"
   {%- else -%}

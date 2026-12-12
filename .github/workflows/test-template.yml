@@ -1,16 +1,19 @@
 name: Test cookiecutter template
 
-# Branch pushes are covered by the pull_request trigger, so push only runs on the default branches.
+# Branch pushes (including dependabot/**) are covered by the pull_request trigger,
+# so push only runs on the default branches. Only root-level docs skip the tests:
+# Markdown inside the template is rendered output and can break the bake.
 on:
   push:
     branches: [master, main]
-    paths-ignore: ["**.md", "ai_plans/**"]
+    paths-ignore: ["*.md", "ai_plans/**"]
   pull_request:
-    paths-ignore: ["**.md", "ai_plans/**"]
+    paths-ignore: ["*.md", "ai_plans/**"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs only; default-branch runs always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
