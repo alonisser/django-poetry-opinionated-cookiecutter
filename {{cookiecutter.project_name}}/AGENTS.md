@@ -56,7 +56,7 @@ Environment variables:
 - `DJANGO_CSP_REPORT_URI`: where browsers send Content Security Policy reports
 - `DJANGO_SECURE_HSTS_SECONDS` (default 0) and `DJANGO_SECURE_SSL_REDIRECT` (default `SSL_REDIRECT_DEFAULT` in settings.py): opt-in HSTS and http-to-https redirect for Staging and Production. `/health_check` is exempt from the redirect
 
-This list is the variable reference: a template test keeps it equal to the names settings.py reads. When you add a variable, read it in settings.py, list it here, and set it in docker-compose.yml if local runs need it.
+This list is the variable reference. When you add a variable, read it in settings.py, list it here, and set it in docker-compose.yml if local runs need it.
 
 ## Architecture
 
