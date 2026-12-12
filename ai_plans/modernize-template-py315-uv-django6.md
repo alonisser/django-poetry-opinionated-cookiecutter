@@ -436,8 +436,8 @@ The evaluation that led to this choice:
 
 - **De-duplication (6a)**: built-ins only.
   - Triggers: `on: push: branches: [master, main]` plus `pull_request:`.
-  - `concurrency: group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` with `cancel-in-progress: true`.
-  - `paths-ignore: ["**.md", "ai_plans/**"]` on the template workflow.
+  - `concurrency: group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`, so default-branch and deploy runs are never cancelled.
+  - `paths-ignore: ["*.md", "ai_plans/**"]` on the template workflow. Root docs only: Markdown inside the template is rendered output.
   - skip-duplicate-actions is rejected: it is a third-party action with token access, and issue #350 reports that it doesn't catch push + pull_request duplicates.
 - **Versions (6b)**:
   - Use the SHAs in the research table.
@@ -521,7 +521,7 @@ Phases are ordered so that the risky compatibility checks (T01, T02) come first.
 | T00 | Hygiene (U7) | Add `.claude/agent-memory/` to both `.gitignore` files. | `.gitignore`, `{{pn}}/.gitignore` | none |
 | T03 | CI (U6a) | Narrow triggers and add a concurrency group to both workflows. Add `paths-ignore` on the template workflow. | `{{pn}}/.github/workflows/ci.yml`, `.github/workflows/test-template.yml` | none |
 | T04 | CI (U6b/c) | Hardening: permissions, `persist-credentials: false`, `timeout-minutes`, SHA-pin all actions, replace the AWS block, injection review. | same two workflows | T03 |
-| T05 | CI (U6c) | `tests/test_workflows.py` enforces the D5 rules on the template workflows; the baked-project workflows are added in T19. | `tests/test_workflows.py` | T04, T07 |
+| T05 | CI (U6c) | `tests/test_workflows.py` enforces the D5 rules on the template **and** baked-project workflows, plus raw-text checks that also cover commented-out blocks: SHA plus `# vX.Y.Z` comment, and one SHA per action across all files, because Dependabot can't reach the Jinja workflow. **Shipped in step 2 (PR #66).** `pyyaml` moves from `requirements-dev.txt` into the root `pyproject.toml` in T07. | `tests/test_workflows.py`, `requirements-dev.txt` | T04 |
 | T06 | CI (U6c) | Add the Dependabot `github-actions` ecosystem to both repos. | `.github/dependabot.yml`, `{{pn}}/.github/dependabot.yml` | none |
 | **Phase 2: Template tooling on uv, plus a safety net** |||||
 | T07 | Tooling (U2) | Root `pyproject.toml` + `uv.lock`. Delete `requirements-dev.txt` and `pytest.ini`. Root `.python-version` stays at its current value until T16. | `pyproject.toml` (new), `uv.lock` (new), `requirements-dev.txt` (del), `pytest.ini` (del), `tests/conftest.py` | none |
@@ -582,7 +582,7 @@ flowchart TD
     T07 --> T09
   end
   T04 --> T08
-  T07 --> T05
+  T04 --> T05
 
   subgraph P3["Phase 3: Generated project Poetry to uv"]
     T10["T10 PEP 621 pyproject + pytest-django + ruff"]
@@ -644,8 +644,8 @@ The critical path is T10 → T11 → T14 → T15 → T16 → T17 → T18 → T19
 One PR per numbered step unless noted.
 
 1. **Spikes, no PR.** T01 (3.15 and 3.14) and T02. Append the per-package table and the G1 decision (D6) to this plan.
-2. **PR `chore/hygiene-and-ci-hardening`.** T00, T03, T04, T06. Independent, so it can merge during step 1.
-3. **PR `chore/template-tooling-uv`.** T07, T08, T05. Template CI keeps the Poetry install so the existing smoke test still runs.
+2. **PR `chore/hygiene-and-ci-hardening`** (#66). T00, T03, T04, T05, T06. Independent, so it can merge during step 1. Review fixes: only PR runs are cancelled, so default-branch and deploy runs always finish; `prod` is added to the push branches for the AWS deploy; docs-only skip is limited to root-level `*.md`.
+3. **PR `chore/template-tooling-uv`.** T07, T08. Template CI keeps the Poetry install so the existing smoke test still runs.
 4. **PR `test/characterization`.** T09. Mark the asgi test `xfail(strict=True)` until T15 fixes it.
 5. **PR `feat/generated-uv`.** T10 to T14, at the current Python version. This removes Poetry entirely and moves to Postgres 18 and the drift test.
 6. **PR `feat/settings-django-environ`.** T15.
