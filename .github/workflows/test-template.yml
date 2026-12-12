@@ -35,11 +35,5 @@ jobs:
       - name: Install test dependencies
         run: uv sync --locked
 
-      # The generated project still uses Poetry until it moves to uv.
-      - name: Install Poetry
-        run: |
-          uv tool install poetry
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
       - name: Run template tests (bake + generated-app smoke check)
         run: uv run pytest -v
