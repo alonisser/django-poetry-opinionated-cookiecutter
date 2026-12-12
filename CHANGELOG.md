@@ -1,5 +1,5 @@
 12.12.26
-* Generated projects default to Python 3.15 and Django 6.1. The `python_version` and `django_version` options pick other versions (MAJOR.MINOR, Django 6.0 or later)
+* Generated projects default to Python 3.15 (the `python_version` option) and pin Django 6.1 in `pyproject.toml`
 * uv replaces poetry: generated projects ship `uv.lock` (locked at bake time), and ruff lints and formats
 * django-environ replaces django-configurations, in one `settings.py`
 * Report-only Content Security Policy, `LoginRequiredMiddleware`, and secure-only cookies in Staging and Production; `manage.py check --deploy` is clean
