@@ -19,51 +19,48 @@ jobs:
   test-job:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      max-parallel: 4
-      matrix:
-        python-version: [ "{{cookiecutter.python_version}}" ]
-        {% raw %}
-    container: python:${{ matrix.python-version }}-bookworm
-        {% endraw %}
+    env:
+      DJANGO_SETTINGS_MODULE: "{{cookiecutter.__project_slug}}.settings"
+      DJANGO_CONFIGURATION: Testing
+      DATABASE_URL: "postgresql://django_user:django_pass@localhost:5432/django_db"
     services:
-      # Label used to access the service container
       postgres:
-        # Docker Hub image
-        image: postgres:17
-        # Provide the password for postgres
+        image: postgres:18
         env:
           POSTGRES_DB: django_db
           POSTGRES_USER: django_user
           POSTGRES_PASSWORD: django_pass
-        # Set health checks to wait until postgres has started
+        ports:
+          - 5432:5432
+        # Wait until postgres accepts connections before the steps start.
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     steps:
-      - run: echo "Starting build"
-      - run: apt update && apt install -y gcc libpq-dev libz-dev
       - name: Check out repository code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Poetry
-        run: |
-            curl -fsS -o get-poetry.py https://install.python-poetry.org
-            python get-poetry.py -y
-            echo "$HOME/.local/bin" >> $GITHUB_PATH
+      # Python comes from .python-version; dependencies from uv.lock.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install dependencies
-        run: poetry install --no-interaction
+        run: uv sync --locked
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Django checks
+        run: |
+          uv run python manage.py check
+          uv run python manage.py makemigrations --check --dry-run
+          uv run python manage.py migrate
       - name: Run tests
-        run: poetry run python manage.py test -v 3
-        env:
-          DJANGO_SETTINGS_MODULE: "{{cookiecutter.__project_slug}}.settings"
-          DJANGO_CONFIGURATION: Testing
-          DATABASE_URL: "postgresql://django_user:django_pass@postgres/django_db"
+        run: uv run pytest
 
-  {%- if cookiecutter.heroku_app_name|length -%}
+{% if cookiecutter.heroku_app_name|length %}
 # Uncomment the following lines if deploying to heroku
   deploy:
     if: contains(fromJson('["refs/heads/master", "refs/heads/main"]'), github.ref)
@@ -90,35 +87,33 @@ jobs:
 
 {% endif %}
 
-{%- if (cookiecutter.is_aws_app == 'y' or cookiecutter.is_aws_app == 'true' or cookiecutter.is_aws_app) %}
-
-
-# Uncomment if you're on aws with code pipeline. Authentication uses GitHub OIDC, so no long-lived AWS keys are stored in the repo.
-#  deploy-aws:
-#    if: contains(fromJson('["refs/heads/prod"]'), github.ref)
-#    needs: [ test-job ]
-#    runs-on: ubuntu-latest
-#    timeout-minutes: 10
-#    permissions:
-#      contents: read
-#      id-token: write
-#    steps:
-#      - name: Configure AWS credentials
-#        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
-#        with:
-#          aws-region: "eu-west-1"
-#          role-to-assume: "YOUR_DEPLOY_ROLE_ARN" # IAM role allowed to call codepipeline:StartPipelineExecution
-#          role-session-name: "github-deploy"
-#          # The role trust policy MUST pin token.actions.githubusercontent.com:sub to
-#          # "repo:YOUR_ORG/YOUR_REPO:ref:refs/heads/prod"; checking only `aud` lets any repo assume it.
-#      - name: Trigger AWS CodePipeline
-#        run: aws codepipeline start-pipeline-execution --name "YOUR_PIPELINE_NAME"
-  {%- else -%}
-#  deploy:
-#    if: contains(fromJson('["refs/heads/prod"]'), github.ref)
-#    needs: [ test-job ]
-#    runs-on: ubuntu-latest
-#    steps:
-#      - name: echo
-#        uses: echo "implement deploy"
+{%- if cookiecutter.is_aws_app %}
+  # Starts the AWS CodePipeline on pushes to prod. Authentication uses GitHub OIDC, so no
+  # long-lived AWS keys are stored. Skipped until these repository variables are set
+  # (Settings > Secrets and variables > Actions > Variables):
+  #   AWS_DEPLOY_ROLE_ARN - IAM role allowed to call codepipeline:StartPipelineExecution. Its trust
+  #     policy MUST pin token.actions.githubusercontent.com:sub to "repo:<org>/<repo>:ref:refs/heads/prod";
+  #     checking only `aud` lets any repository assume it.
+  #   AWS_REGION, AWS_PIPELINE_NAME
+  deploy-aws:
+{%- raw %}
+    if: github.ref == 'refs/heads/prod' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    needs: [ test-job ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: github-deploy
+      - name: Trigger AWS CodePipeline
+        env:
+          PIPELINE_NAME: ${{ vars.AWS_PIPELINE_NAME }}
+        run: aws codepipeline start-pipeline-execution --name "$PIPELINE_NAME"
+{%- endraw %}
 {% endif %}
