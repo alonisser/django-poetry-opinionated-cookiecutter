@@ -4,35 +4,35 @@ version = "0.1.0"
 requires-python = ">={{cookiecutter.python_version}},<{{cookiecutter.__max_python_version}}"
 # Lower bounds only: uv.lock pins the exact versions.
 dependencies = [
-    "Django>=6.0.1",
-    "django-environ>=0.14",
-    "djangorestframework>=3.16.1",
-    "django-filter>=25.2",
+    "Django=={{cookiecutter.django_version}}.*",
+    "django-environ>=0.14.0",
+    "djangorestframework>=3.18.3",
+    "django-filter>=26.2",
     "django-extensions>=4.1",
-    "django-import-export>=4.4.0",
+    "django-import-export>=4.4.7",
     "django-storages>=1.14.6",
     "Pillow>=13.0.0",
     "django-cors-headers>=4.9.0",
     "django-querycount>=0.8.3",
-    "gunicorn>=24.1.1",
+    "gunicorn>=27.0.1",
     "djangorestframework-simplejwt>=5.5.1",
     # Binary wheels: no compiler or libpq needed in Docker or CI.
-    "psycopg[binary]>=3.3.2",
-    "drf-nested-routers>=0.95.0",
-    "drf-spectacular>=0.29.0",
-    "boto3>=1.42.36",
+    "psycopg[binary]>=3.3.10",
+    "drf-nested-routers>=0.96.0",
+    "drf-spectacular>=0.30.0",
+    "boto3>=1.44.23",
 {%- if cookiecutter.heroku_app_name | length %}
     # Serves static files (e.g. the admin) on Heroku.
-    "whitenoise>=6.10.0",
+    "whitenoise>=6.12.0",
 {%- endif %}
 ]
 
 [dependency-groups]
 dev = [
-    "pytest>=9.0.2",
-    "pytest-django>=4.11",
-    "pytest-env>=1.1",
-    "ruff>=0.14.14",
+    "pytest>=9.2.0",
+    "pytest-django>=4.14.0",
+    "pytest-env>=1.10.1",
+    "ruff>=0.17.7",
 ]
 
 [tool.uv]
