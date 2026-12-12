@@ -23,6 +23,33 @@ def env_list(var, default):
     return [item.strip() for item in env.list(var, default=default) if item.strip()]
 
 
+FLAG_VALUES = {"true": True, "1": True, "yes": True, "on": True}
+FLAG_VALUES |= {"false": False, "0": False, "no": False, "off": False}
+
+
+def env_flag(var, default):
+    """A boolean variable. Unset or empty means `default`; anything unrecognised fails."""
+    raw = env.str(var, default="").strip().lower()
+    if not raw:
+        return default
+    if raw not in FLAG_VALUES:
+        raise ImproperlyConfigured(
+            f"{var} must be one of {', '.join(FLAG_VALUES)}, not {raw!r}"
+        )
+    return FLAG_VALUES[raw]
+
+
+def env_int(var, default):
+    """An integer variable. Unset or empty means `default`; anything else must parse."""
+    raw = env.str(var, default="").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        raise ImproperlyConfigured(f"{var} must be an integer, not {raw!r}") from None
+
+
 ENVIRONMENTS = ("Development", "Testing", "Staging", "Production")
 ENVIRONMENT_NAME = env.str("DJANGO_ENV")
 if ENVIRONMENT_NAME not in ENVIRONMENTS:
@@ -64,24 +91,35 @@ CSRF_TRUSTED_ORIGINS = env_list(
     default=[] if IS_DEPLOYED else ["https://*.127.0.0.1"],
 )
 
+SILENCED_SYSTEM_CHECKS = []
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
+# Heroku's router always serves https, so redirecting is safe there by default.
+SSL_REDIRECT_DEFAULT = {% if cookiecutter.heroku_app_name | length %}True{% else %}False{% endif %}
+
 if IS_DEPLOYED:
     # Deployments serve HTTPS (TLS ends at the load balancer or router in front).
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # The proxy in front (load balancer, Heroku router) sets X-Forwarded-Proto on every
+    # request, so request.is_secure() and https CSRF origins work. The app must not be
+    # reachable without that proxy, or clients could forge the header.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     # Opt-in: browsers then refuse plain http to this host for this many seconds.
-    SECURE_HSTS_SECONDS = env.int("DJANGO_SECURE_HSTS_SECONDS", default=0)
-    # Redirect http to https; the proxy in front must send X-Forwarded-Proto.
-    SECURE_SSL_REDIRECT = env.bool(
-        "DJANGO_SECURE_SSL_REDIRECT",
-        default={% if cookiecutter.heroku_app_name | length %}True{% else %}False{% endif %},
+    # Set SECURE_HSTS_INCLUDE_SUBDOMAINS and SECURE_HSTS_PRELOAD here to extend it.
+    SECURE_HSTS_SECONDS = env_int("DJANGO_SECURE_HSTS_SECONDS", default=0)
+    SECURE_SSL_REDIRECT = env_flag(
+        "DJANGO_SECURE_SSL_REDIRECT", default=SSL_REDIRECT_DEFAULT
     )
-    if SECURE_SSL_REDIRECT:
-        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    # check --deploy flags whichever of the two opt-ins is still off.
-    SILENCED_SYSTEM_CHECKS = [
+    # Load balancer health checks call over plain http.
+    SECURE_REDIRECT_EXEMPT = [r"^health_check$"]
+    # check --deploy warns about each opt-in left off; silence exactly those.
+    SILENCED_SYSTEM_CHECKS += [
         check
         for check, enabled in (
             ("security.W004", SECURE_HSTS_SECONDS),
+            ("security.W005", SECURE_HSTS_INCLUDE_SUBDOMAINS),
+            ("security.W021", SECURE_HSTS_PRELOAD),
             ("security.W008", SECURE_SSL_REDIRECT),
         )
         if not enabled
