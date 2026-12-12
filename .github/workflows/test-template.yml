@@ -25,8 +25,9 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      # Add a version to test it alongside the defaults; cookiecutter.json's
-      # python_version and django_version must stay in these lists.
+      # Add a version to test it alongside the defaults: cookiecutter.json's
+      # python_version and the generated pyproject.toml's Django series must stay in
+      # these lists. Another Django series is swapped into the generated project.
       matrix:
         python: ["3.15"]
         django: ["6.1"]
