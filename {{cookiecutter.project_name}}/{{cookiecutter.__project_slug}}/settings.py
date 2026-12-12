@@ -5,7 +5,7 @@ It is required (only manage.py falls back to Development, for local commands), a
 so are DJANGO_SECRET_KEY and DATABASE_URL in Staging and Production. Values that vary
 per deployment are read from environment variables with django-environ.
 
-https://docs.djangoproject.com/en/6.0/topics/settings/
+https://docs.djangoproject.com/en/6.1/topics/settings/
 """
 
 import datetime
@@ -13,6 +13,7 @@ from pathlib import Path
 
 import environ
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 
 env = environ.Env()
 
@@ -70,6 +71,12 @@ if IS_DEPLOYED:
     SECURE_SSL_REDIRECT = True
 {%- endif %}
 
+# Report-only: browsers log violations instead of blocking. Collect them at
+# DJANGO_CSP_REPORT_URI, tighten the policy, then move it to SECURE_CSP to enforce.
+SECURE_CSP_REPORT_ONLY = {"default-src": [CSP.SELF]}
+if _csp_report_uri := env.str("DJANGO_CSP_REPORT_URI", default=""):
+    SECURE_CSP_REPORT_ONLY["report-uri"] = _csp_report_uri
+
 THIRD_PARTY_APPS = [
     "corsheaders",
     "rest_framework_simplejwt",
@@ -103,6 +110,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "{{cookiecutter.__project_slug}}.middleware.TimezoneMiddleware",
     "querycount.middleware.QueryCountMiddleware",
 ]
@@ -132,6 +140,8 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                # CSP nonces for templates (the admin uses them) once a policy adds CSP.NONCE.
+                "django.template.context_processors.csp",
             ],
         },
     },
@@ -185,7 +195,6 @@ SIMPLE_JWT = {
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
-USE_L10N = True
 USE_TZ = True
 # The timezone TimezoneMiddleware activates for every request.
 USER_TZ = env.str("DJANGO_USER_TZ", default="Asia/Jerusalem")
@@ -203,5 +212,3 @@ STORAGES = {
 AWS_STORAGE_BUCKET_NAME = env.str("S3_STORAGE", default=None)
 MEDIA_ROOT = env.str("DJANGO_MEDIA_ROOT", default=str(BASE_DIR / "media"))
 MEDIA_URL = "/media/"
-
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

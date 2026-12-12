@@ -20,5 +20,6 @@ required-version = ">=0.9"
 testpaths = ["tests"]
 markers = [
     "smoke: slow end-to-end test that bakes a project, installs its deps and runs `manage.py check`",
-    "docker: builds the generated Docker image (skipped when docker is unavailable)",
+    "docker: needs a docker daemon (generated image build); skipped without one",
+    "database: needs SMOKE_DATABASE_URL (docker-compose.yml's db); skipped without it, fails in CI",
 ]

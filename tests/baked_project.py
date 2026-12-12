@@ -35,11 +35,26 @@ def _isolated_env() -> dict[str, str]:
     }
 
 
+def pin_django(path: Path, version: str) -> None:
+    """Swap the baked project's Django for the `version` series (MAJOR.MINOR), relocking.
+
+    The `a0` floor lets a series with only pre-releases out resolve, under uv's default
+    pre-release mode (which the lock records); a final release still wins when one exists.
+    """
+    major, minor = (int(part) for part in version.split("."))
+    result = subprocess.run(
+        ["uv", "add", "--no-sync", f"Django>={version}a0,<{major}.{minor + 1}"],
+        cwd=path, env=_isolated_env(), capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 @dataclass(frozen=True)
 class BakedProject:
     path: Path
     slug: str
     variant: str
+    django_version: str
 
     def settings_env(self, environment: str | None) -> dict[str, str]:
         """Variables selecting `environment`; None relies on the project's own defaults."""

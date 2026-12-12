@@ -1,7 +1,7 @@
 """{{cookiecutter.__project_slug}} URL Configuration
 
 The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/3.1/topics/http/urls/
+    https://docs.djangoproject.com/en/6.1/topics/http/urls/
 Examples:
 Function views
     1. Add an import:  from my_app import views
@@ -31,6 +31,9 @@ from {{cookiecutter.__project_slug}} import views
 
 admin.site.site_header = "{{cookiecutter.project_name}} admin site"
 
+# LoginRequiredMiddleware does not guard DRF views (DRF exempts every APIView): they rely
+# only on DEFAULT_PERMISSION_CLASSES (IsAuthenticated, via JWT), so an AllowAny view is
+# fully public. Other public views need login_not_required.
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("health_check", views.healthcheck, name="healthcheck"),
@@ -43,12 +46,12 @@ urlpatterns = [
     ),
     path(
         "api-token-auth/",
-        login_not_required(TokenObtainPairView.as_view()),
+        TokenObtainPairView.as_view(),
         name="api-token-obtain-pair",
     ),
     path(
         "api-token-refresh/",
-        login_not_required(TokenRefreshView.as_view()),
+        TokenRefreshView.as_view(),
         name="api-token-refresh",
     ),
 ]
@@ -58,18 +61,18 @@ if settings.ENABLE_API_DOCS:
         [
             path(
                 "api/schema/",
-                login_not_required(SpectacularAPIView.as_view()),
+                SpectacularAPIView.as_view(),
                 name="schema",
             ),
             # Optional UI:
             path(
                 "api/schema/swagger-ui/",
-                login_not_required(SpectacularSwaggerView.as_view(url_name="schema")),
+                SpectacularSwaggerView.as_view(url_name="schema"),
                 name="swagger-ui",
             ),
             path(
                 "api/schema/redoc/",
-                login_not_required(SpectacularRedocView.as_view(url_name="schema")),
+                SpectacularRedocView.as_view(url_name="schema"),
                 name="redoc",
             ),
         ]

@@ -72,11 +72,11 @@ service = ServiceLocator.get_service("my_service")
 ## Technology Stack Details
 
 ### Core Framework
-- **Django 5.2+**: Latest Django with modern features
-- **Python 3.12+**: Default to Python 3.12, supports 3.11-3.13
+- **Django**: pinned to one minor series in pyproject.toml
+- **Python {{cookiecutter.python_version}}**: pinned in `.python-version`
 
 ### REST API Stack
-- **Django REST Framework 3.16+**: API framework
+- **Django REST Framework**: API framework. Its views are exempt from `LoginRequiredMiddleware` and authenticate with JWT instead
 - **drf-spectacular**: OpenAPI 3.0 schema generation (Swagger/ReDoc)
 - **djangorestframework-simplejwt**: JWT authentication with 30-day access tokens
 - **drf-nested-routers**: Nested resource routing
@@ -251,8 +251,9 @@ The project supports three deployment targets with different configurations:
 8. LoginRequiredMiddleware
 9. MessageMiddleware
 10. XFrameOptionsMiddleware
-11. TimezoneMiddleware (custom)
-12. QueryCountMiddleware (last for accurate counting)
+11. ContentSecurityPolicyMiddleware (report-only policy, see Security Considerations)
+12. TimezoneMiddleware (custom)
+13. QueryCountMiddleware (last for accurate counting)
 
 ### Environment Variables
 
@@ -268,18 +269,20 @@ The project supports three deployment targets with different configurations:
 - `DJANGO_CSRF_TRUSTED_ORIGINS`: Comma-separated origins
 - `DJANGO_USER_TZ`: Timezone string (default: Asia/Jerusalem)
 - `DJANGO_MEDIA_ROOT`: Media files path
+- `DJANGO_CSP_REPORT_URI`: Where browsers send Content Security Policy violation reports
 
 ### Python Version
-- This project uses a specific Python version defined in pyproject.toml
-- The version constraint typically locks to a minor version range (e.g., >=3.12,<3.13)
-- Check pyproject.toml for the exact version requirements
+- `.python-version` pins the interpreter (uv, CI and Heroku read it); `requires-python` in pyproject.toml allows that minor series only
+- The `FROM` tag in `ecs/Dockerfile` must match `.python-version`; a test fails if they differ
 
 ## Security Considerations
 
 ### Production Security Settings
 - `DEBUG = False` in Staging/Production
 - `CORS_ALLOW_ALL_ORIGINS = False` (must explicitly set allowed origins)
-- LoginRequiredMiddleware enabled
+- LoginRequiredMiddleware enabled: non-API views need a session login unless decorated with `login_not_required`
+- DRF API views are exempt from that middleware (DRF opts every APIView out), so `DEFAULT_PERMISSION_CLASSES` (`IsAuthenticated`, via JWT) is their only guard: a view with `permission_classes = [AllowAny]` is fully public
+- Content Security Policy in report-only mode (`SECURE_CSP_REPORT_ONLY = {"default-src": [CSP.SELF]}`): browsers log violations without blocking. Set `DJANGO_CSP_REPORT_URI` to collect the reports, tighten the policy, then move it to `SECURE_CSP` to enforce. Swagger UI and ReDoc load assets from a CDN, so they report violations
 - CSRF protection enabled
 - Clickjacking protection enabled
 {%- if cookiecutter.heroku_app_name|length %}

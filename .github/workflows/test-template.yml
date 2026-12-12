@@ -20,20 +20,49 @@ permissions:
 
 jobs:
   test:
+    name: test (python ${{ matrix.python }}, django ${{ matrix.django }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # Add a version to test it alongside the defaults: cookiecutter.json's
+      # python_version and the generated pyproject.toml's Django series must stay in
+      # these lists. Another Django series is swapped into the generated project.
+      matrix:
+        python: ["3.15"]
+        django: ["6.1"]
+    # Postgres for the database tests; same image and credentials as docker-compose.yml.
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_DB: smoke
+          POSTGRES_USER: smoke
+          POSTGRES_PASSWORD: smoke
+        ports:
+          - "127.0.0.1:5434:5432"
+        options: >-
+          --health-cmd "pg_isready -U smoke -d smoke"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Check out repository code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Python comes from the root .python-version; dependencies from uv.lock.
+      # The tests bake for the Python running them; dependencies come from uv.lock.
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
 
       - name: Install test dependencies
         run: uv sync --locked
 
       - name: Run template tests (bake + generated-app smoke check)
+        env:
+          SMOKE_DJANGO_VERSION: ${{ matrix.django }}
+          SMOKE_DATABASE_URL: postgresql://smoke:smoke@127.0.0.1:5434/smoke
         run: uv run pytest -v

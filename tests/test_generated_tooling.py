@@ -3,7 +3,8 @@ import tomllib
 
 import pytest
 import yaml
-from conftest import DEFAULT_CONTEXT
+from conftest import DEFAULT_CONTEXT, DEFAULT_DJANGO, MATRIX_CONTEXT
+from packaging.specifiers import SpecifierSet
 from workflow_rules import load_workflow
 
 UNSCANNED = {"uv.lock"}
@@ -12,7 +13,7 @@ RETIRED = ("poetry", "django-configurations", "django_configuration", "import co
 
 @pytest.fixture(scope="module")
 def baked(cookies_session):
-    result = cookies_session.bake(extra_context=DEFAULT_CONTEXT)
+    result = cookies_session.bake(extra_context={**DEFAULT_CONTEXT, **MATRIX_CONTEXT})
     assert result.exit_code == 0, result.exception
     return result.project_path
 
@@ -45,10 +46,11 @@ def test_bake_fails_when_uv_lock_fails(cookies, monkeypatch, tmp_path, capfd):
     assert "`uv lock` failed" in capfd.readouterr().err
 
 
-def test_bake_ignores_inherited_lock_modes(cookies, monkeypatch):
-    monkeypatch.setenv("UV_LOCKED", "1")
-    monkeypatch.setenv("UV_FROZEN", "1")
-    result = cookies.bake(extra_context=DEFAULT_CONTEXT)
+# setup-uv exports UV_PYTHON for a whole CI job; a project must still lock for its own Python.
+@pytest.mark.parametrize("variable, value", [("UV_LOCKED", "1"), ("UV_FROZEN", "1"), ("UV_PYTHON", "3.14")])
+def test_bake_ignores_inherited_uv_settings(cookies, monkeypatch, variable, value):
+    monkeypatch.setenv(variable, value)
+    result = cookies.bake(extra_context={**DEFAULT_CONTEXT, "python_version": "3.15"})
     assert result.exit_code == 0, result.exception
 
 
@@ -80,3 +82,21 @@ def test_dependabot_tracks_every_pin(baked):
     config = yaml.safe_load((baked / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
     tracked = {(update["package-ecosystem"], update["directory"]) for update in config["updates"]}
     assert {("uv", "/"), ("github-actions", "/"), ("docker", "/ecs")} <= tracked
+
+
+def test_template_pins_one_django_series(baked):
+    project = tomllib.loads((baked / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    pin = SpecifierSet(next(dep for dep in project["dependencies"] if dep.startswith("Django"))[len("Django"):])
+    major, minor = (int(part) for part in DEFAULT_DJANGO.split("."))
+    assert f"{major}.{minor}.99" in pin and f"{major}.{minor + 1}.0" not in pin
+    lock = tomllib.loads((baked / "uv.lock").read_text(encoding="utf-8"))
+    locked = next(package for package in lock["package"] if package["name"] == "django")["version"]
+    assert locked in pin and locked.startswith(f"{DEFAULT_DJANGO}."), locked
+
+
+def test_project_requires_exactly_the_chosen_python_minor(baked):
+    minor = MATRIX_CONTEXT["python_version"]
+    requires = SpecifierSet(tomllib.loads((baked / "pyproject.toml").read_text(encoding="utf-8"))["project"]["requires-python"])
+    major, minor_number = (int(part) for part in minor.split("."))
+    assert f"{minor}.0" in requires and f"{minor}.99" in requires
+    assert f"{major}.{minor_number - 1}.99" not in requires and f"{major}.{minor_number + 1}.0" not in requires

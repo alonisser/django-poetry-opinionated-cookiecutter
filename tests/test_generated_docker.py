@@ -1,11 +1,11 @@
 """The generated Docker image: pinned uv that satisfies the project, non-root, and it builds."""
 import re
-import shutil
 import subprocess
 import tomllib
 
 import pytest
-from conftest import DEFAULT_CONTEXT
+from conftest import DEFAULT_CONTEXT, bake_for_matrix
+from docker_support import require_docker
 from packaging.specifiers import SpecifierSet
 
 UV_IMAGE = re.compile(r"^COPY --from=ghcr\.io/astral-sh/uv:(?P<version>[\d.]+)\S* ", re.MULTILINE)
@@ -13,9 +13,8 @@ UV_IMAGE = re.compile(r"^COPY --from=ghcr\.io/astral-sh/uv:(?P<version>[\d.]+)\S
 
 @pytest.fixture(scope="module")
 def baked(cookies_session):
-    result = cookies_session.bake(extra_context=DEFAULT_CONTEXT)
-    assert result.exit_code == 0, result.exception
-    return result.project_path
+    # The matrix Python and Django, so each CI leg builds its own python:<version> image.
+    return bake_for_matrix(cookies_session, DEFAULT_CONTEXT).project_path
 
 
 def test_docker_uv_satisfies_the_project_required_version(baked):
@@ -32,8 +31,7 @@ def test_codebuild_enables_buildkit(baked):
 
 @pytest.mark.docker
 def test_image_builds_and_runs_as_non_root(baked):
-    if shutil.which("docker") is None or subprocess.run(["docker", "info"], capture_output=True).returncode:
-        pytest.skip("docker is not available")
+    require_docker()
     tag = "cookiecutter-smoke:latest"
     build = subprocess.run(["docker", "build", "-q", "-t", tag, "-f", "ecs/Dockerfile", "."],
                            cwd=baked, capture_output=True, text=True)
