@@ -7,8 +7,6 @@ requires-python = ">=3.14"
 [dependency-groups]
 dev = [
     "cookiecutter>=2.7",
-    # The generated project is Poetry-based until it moves to uv; the lock pins it.
-    "poetry>=2.0",
     "pytest>=9.0",
     "pytest-cookies>=0.7",
     "pyyaml>=6.0",
