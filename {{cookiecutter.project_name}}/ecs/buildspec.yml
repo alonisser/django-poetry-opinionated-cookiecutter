@@ -1,10 +1,6 @@
 version: 0.2
 
 phases:
-  install:
-    runtime-versions:
-      python: "{{cookiecutter.python_version}}"
-
   pre_build:
     commands:
       - echo pre_build started on `date`

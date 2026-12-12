@@ -1,47 +1,51 @@
-[tool.poetry]
+[project]
 name = "{{cookiecutter.project_name|replace('_','-')}}"
 version = "0.1.0"
-description = ""
-authors = []
-package-mode = false
+requires-python = ">={{cookiecutter.python_version}},<{{cookiecutter.__max_python_version}}"
+# Lower bounds only: uv.lock pins the exact versions.
+dependencies = [
+    "Django>=6.0.1",
+    "django-configurations>=2.5.1",
+    "dj-database-url>=3.1.0",
+    "djangorestframework>=3.16.1",
+    "django-filter>=25.2",
+    "django-extensions>=4.1",
+    "django-import-export>=4.4.0",
+    "django-storages>=1.14.6",
+    "Pillow>=13.0.0",
+    "django-cors-headers>=4.9.0",
+    "django-querycount>=0.8.3",
+    "gunicorn>=24.1.1",
+    "djangorestframework-simplejwt>=5.5.1",
+    # Binary wheels: no compiler or libpq needed in Docker or CI.
+    "psycopg[binary]>=3.3.2",
+    "drf-nested-routers>=0.95.0",
+    "drf-spectacular>=0.29.0",
+    "boto3>=1.42.36",
+{%- if cookiecutter.heroku_app_name | length %}
+    # Serves static files (e.g. the admin) on Heroku.
+    "whitenoise>=6.10.0",
+{%- endif %}
+]
 
-[tool.poetry.dependencies]
-python = ">={{cookiecutter.python_version}},<{{cookiecutter.__max_python_version}}"
-Django = "^6.0.1"
-django-configurations = "^2.5.1"
-dj-database-url = "^3.1.0"
-djangorestframework = "^3.16.1"
-django-filter = "^25.2"
-django-extensions = "^4.1"
-django-import-export = "^4.4.0"
-django-storages = "^1.14.6"
-Pillow = "^13.0.0"
-django-cors-headers = "^4.9.0"
-django-querycount = "^0.8.3"
-gunicorn = "^24.1.1"
-djangorestframework-simplejwt = "^5.5.1"
-psycopg = "^3.3.2"
-drf-nested-routers = "^0.95.0"
-drf-spectacular = "^0.29.0"
-boto3 = ">=1.42.36"
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "pytest-django>=4.11",
+    "ruff>=0.14.14",
+]
 
-{%  if cookiecutter.heroku_app_name | length %}
-whitenoise = ">=6.10.0" #for heroku serving static files for admin
-{% else %}
-
-{%  endif %}
-
-
-[tool.poetry.group.dev.dependencies]
-pytest = "^9.0.2"
-ruff = "^0.14.14"
-
-[build-system]
-requires = ["poetry-core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"
+[tool.uv]
+package = false
 
 [tool.ruff]
 line-length = 88
 
-# To never enforce `E501` (line length violations) uncomment the next line
-# ignore = ["E501"]
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DJ"]
+# Line length is left to `ruff format`.
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "{{cookiecutter.__project_slug}}.settings"
+DJANGO_CONFIGURATION = "Testing"
