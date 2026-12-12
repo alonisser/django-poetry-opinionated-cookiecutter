@@ -69,9 +69,11 @@ cookiecutter and verifies a generated project is sane. There are two tiers:
 * **Fast tests** – bake the template and assert it renders with no leftover
   cookiecutter tags and that the post-gen hook behaves. No install or database
   needed.
-* **Smoke test** (`smoke` marker) – bakes a project, runs `poetry install`, and
-  then `manage.py check` to prove the generated Django app boots without errors
-  and **without a database**. This one needs network access.
+* **Smoke tests** (`smoke` marker) – bake the default and Heroku variants, run
+  `poetry install`, and then, **without a database**, check every settings
+  environment (Development, Testing, Staging, Production): system checks, the
+  settings each one resolves to, the HTTP routes, and the WSGI/ASGI entry points.
+  They also run the generated project's own tests. These need network access.
 
 The test tooling is managed with [uv](https://docs.astral.sh/uv/). The Python
 version comes from `.python-version` and the dependencies from `uv.lock`:
