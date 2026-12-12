@@ -11,8 +11,6 @@ import os
 
 from django.core.wsgi import get_wsgi_application
 
-from {{cookiecutter.__project_slug}}.settings import DEFAULT_SETTINGS_MODULE
-
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", DEFAULT_SETTINGS_MODULE)
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "{{cookiecutter.__project_slug}}.settings")
 
 application = get_wsgi_application()

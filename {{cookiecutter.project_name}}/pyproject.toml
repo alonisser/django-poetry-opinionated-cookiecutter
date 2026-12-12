@@ -31,6 +31,7 @@ dependencies = [
 dev = [
     "pytest>=9.0.2",
     "pytest-django>=4.11",
+    "pytest-env>=1.1",
     "ruff>=0.14.14",
 ]
 
@@ -48,5 +49,7 @@ select = ["E", "F", "I", "UP", "B", "DJ"]
 ignore = ["E501"]
 
 [tool.pytest.ini_options]
-# Command-line options outrank DJANGO_* variables from the shell, CI or docker-compose.
-addopts = "--ds={{cookiecutter.__project_slug}}.settings.testing"
+# The command-line option outranks DJANGO_SETTINGS_MODULE from the shell, CI or docker-compose.
+addopts = "--ds={{cookiecutter.__project_slug}}.settings"
+# Set by pytest-env before Django loads, overriding the shell, CI or docker-compose.
+env = ["DJANGO_ENV=Testing"]

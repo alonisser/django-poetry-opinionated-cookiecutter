@@ -1,8 +1,9 @@
-"""Settings shared by every environment.
+"""Django settings for {{cookiecutter.project_name}}.
 
-Select an environment with DJANGO_SETTINGS_MODULE={{cookiecutter.__project_slug}}.settings.<environment>,
-one of development, testing, staging or production. Values that vary per deployment
-are read from environment variables.
+DJANGO_ENV selects the environment: Development, Testing, Staging or Production.
+It is required (only manage.py falls back to Development, for local commands), and
+so are DJANGO_SECRET_KEY and DATABASE_URL in Staging and Production. Values that vary
+per deployment are read from environment variables with django-environ.
 
 https://docs.djangoproject.com/en/6.0/topics/settings/
 """
@@ -11,28 +12,63 @@ import datetime
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 env = environ.Env()
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-# Set by each environment module.
-ENVIRONMENT_NAME = None
-# The OpenAPI schema and its UIs are served only where this is True.
-ENABLE_API_DOCS = False
+def env_list(var, default):
+    """A comma-separated variable; items are stripped and empty ones dropped."""
+    return [item.strip() for item in env.list(var, default=default) if item.strip()]
+
+
+ENVIRONMENTS = ("Development", "Testing", "Staging", "Production")
+ENVIRONMENT_NAME = env.str("DJANGO_ENV")
+if ENVIRONMENT_NAME not in ENVIRONMENTS:
+    raise ImproperlyConfigured(
+        f"DJANGO_ENV must be one of {', '.join(ENVIRONMENTS)}, not {ENVIRONMENT_NAME!r}"
+    )
+IS_TESTING = ENVIRONMENT_NAME == "Testing"
+# Staging and Production run behind a proxy, serve JSON only and store files on S3.
+IS_DEPLOYED = ENVIRONMENT_NAME in ("Staging", "Production")
+# The OpenAPI schema and its UIs are served only in Development.
+ENABLE_API_DOCS = ENVIRONMENT_NAME == "Development"
+
+
+def local_default(value):
+    """Deployed environments must set the variable; local ones fall back to `value`."""
+    return env.NOTSET if IS_DEPLOYED else value
+
+
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = env.str(
-    "DJANGO_SECRET_KEY", default="{{ random_ascii_string(50) }}"
+    "DJANGO_SECRET_KEY",
+    default=local_default("{{ random_ascii_string(50) }}"),
 )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = not IS_DEPLOYED
 
-ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
-CORS_ALLOWED_ORIGINS = env.list("DJANGO_CORS_ALLOWED_ORIGINS", default=[])
+ALLOWED_HOSTS = env_list(
+    "DJANGO_ALLOWED_HOSTS",
+    default=[] if IS_DEPLOYED else ["web", "localhost", "127.0.0.1"],
+)
+CORS_ALLOW_ALL_ORIGINS = not IS_DEPLOYED
+CORS_ALLOWED_ORIGINS = env_list("DJANGO_CORS_ALLOWED_ORIGINS", default=[])
 # For running in a container and needing the admin.
-CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
+CSRF_TRUSTED_ORIGINS = env_list(
+    "DJANGO_CSRF_TRUSTED_ORIGINS",
+    default=[] if IS_DEPLOYED else ["https://*.127.0.0.1"],
+)
+{%- if cookiecutter.heroku_app_name | length %}
+
+if IS_DEPLOYED:
+    # Heroku terminates TLS at its router: trust its header and redirect http to https.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+{%- endif %}
 
 THIRD_PARTY_APPS = [
     "corsheaders",
@@ -55,6 +91,10 @@ INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + {{cookiecutter.project_name|re
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+{%- if cookiecutter.heroku_app_name | length %}
+    # Serves static files (e.g. the admin) on Heroku.
+    *(["whitenoise.middleware.WhiteNoiseMiddleware"] if IS_DEPLOYED else []),
+{%- endif %}
     "django.contrib.sessions.middleware.SessionMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -99,10 +139,14 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "{{cookiecutter.__project_slug}}.wsgi.application"
 
+# Tests default to the docker-compose database, published on port 5433.
+_local_db_port = 5433 if IS_TESTING else 5432
 DATABASES = {
     "default": env.db(
         "DATABASE_URL",
-        default="postgresql://{{cookiecutter.__project_slug}}_user:{{cookiecutter.__project_slug}}_pass@127.0.0.1:5432/{{cookiecutter.__project_slug}}_db",
+        default=local_default(
+            f"postgresql://{{cookiecutter.__project_slug}}_user:{{cookiecutter.__project_slug}}_pass@127.0.0.1:{_local_db_port}/{{cookiecutter.__project_slug}}_db"
+        ),
     )
 }
 
@@ -114,6 +158,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+if IS_TESTING:
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
@@ -123,12 +169,13 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_FILTER_BACKENDS": ["django_filters.rest_framework.DjangoFilterBackend"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
-    "DEFAULT_RENDERER_CLASSES": (
-        "rest_framework.renderers.JSONRenderer",
-        "rest_framework.renderers.BrowsableAPIRenderer",
-    ),
+    "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",)
+    + (() if IS_DEPLOYED else ("rest_framework.renderers.BrowsableAPIRenderer",)),
     "PAGE_SIZE": 30,
 }
+if IS_DEPLOYED:
+    # Trust one proxy hop when reading X-Forwarded-For, so throttling can't be spoofed.
+    REST_FRAMEWORK["NUM_PROXIES"] = 1
 
 SIMPLE_JWT = {
     # More options: https://django-rest-framework-simplejwt.readthedocs.io/en/latest/settings.html
@@ -145,10 +192,15 @@ USER_TZ = env.str("DJANGO_USER_TZ", default="Asia/Jerusalem")
 
 STATIC_ROOT = BASE_DIR / "static"
 STATIC_URL = "/static/"
+_file_storage = {
+    "Development": "django.core.files.storage.FileSystemStorage",
+    "Testing": "django.core.files.storage.InMemoryStorage",
+}.get(ENVIRONMENT_NAME, "storages.backends.s3.S3Storage")
 STORAGES = {
-    "default": {"BACKEND": "storages.backends.s3.S3Storage"},
+    "default": {"BACKEND": _file_storage},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
+AWS_STORAGE_BUCKET_NAME = env.str("S3_STORAGE", default=None)
 MEDIA_ROOT = env.str("DJANGO_MEDIA_ROOT", default=str(BASE_DIR / "media"))
 MEDIA_URL = "/media/"
 

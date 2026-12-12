@@ -20,7 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      DJANGO_SETTINGS_MODULE: "{{cookiecutter.__project_slug}}.settings.testing"
+      DJANGO_SETTINGS_MODULE: "{{cookiecutter.__project_slug}}.settings"
+      DJANGO_CONFIGURATION: Testing
       DATABASE_URL: "postgresql://django_user:django_pass@localhost:5432/django_db"
     services:
       postgres:
