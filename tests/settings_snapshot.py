@@ -21,6 +21,9 @@ print(json.dumps({
     "MIDDLEWARE_HEAD": list(s.MIDDLEWARE[:2]),
     "SECURE_SSL_REDIRECT": s.SECURE_SSL_REDIRECT,
     "SECURE_PROXY_SSL_HEADER": list(s.SECURE_PROXY_SSL_HEADER or []),
+    "SECURE_HSTS_SECONDS": s.SECURE_HSTS_SECONDS,
+    "SESSION_COOKIE_SECURE": s.SESSION_COOKIE_SECURE,
+    "CSRF_COOKIE_SECURE": s.CSRF_COOKIE_SECURE,
     "USER_TZ": getattr(s, "USER_TZ", None),
     "CSP_REPORT_URI": s.SECURE_CSP_REPORT_ONLY.get("report-uri"),
     "MEDIA_ROOT": str(s.MEDIA_ROOT),
@@ -48,6 +51,9 @@ DEVELOPMENT = {
     ],
     "SECURE_SSL_REDIRECT": False,
     "SECURE_PROXY_SSL_HEADER": [],
+    "SECURE_HSTS_SECONDS": 0,
+    "SESSION_COOKIE_SECURE": False,
+    "CSRF_COOKIE_SECURE": False,
     "USER_TZ": "Asia/Jerusalem",
     "CSP_REPORT_URI": None,
     "MEDIA_ROOT": "<project>/media",
@@ -71,6 +77,9 @@ DEPLOYED = {
     "DEFAULT_STORAGE": "storages.backends.s3.S3Storage",
     "RENDERERS": ["rest_framework.renderers.JSONRenderer"],
     "NUM_PROXIES": 1,
+    # Deployments serve HTTPS, so cookies are never sent over plain http.
+    "SESSION_COOKIE_SECURE": True,
+    "CSRF_COOKIE_SECURE": True,
     "DB_HOST": "db.deployed",
     "DB_NAME": "deployed_db",
 }
@@ -117,3 +126,11 @@ OVERRIDDEN = {
     "DB_NAME": "override_db",
     "DB_PORT": "6543",
 }
+
+
+def snapshot(project, environment, extra_env=None):
+    """The settings `environment` resolves to, with machine-specific paths normalised."""
+    values = project.shell_json(SNAPSHOT_CODE, environment=environment, extra_env=extra_env)
+    values["MEDIA_ROOT"] = values["MEDIA_ROOT"].replace(str(project.path), "<project>")
+    values["DB_NAME"] = values["DB_NAME"].replace(project.slug, "<slug>")
+    return values
