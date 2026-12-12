@@ -23,7 +23,9 @@ def test_generated_project_has_no_missing_migrations(installed_project):
 
 
 def test_generated_project_ships_passing_tests(installed_project):
-    result = installed_project.run("pytest", "-q", environment="Testing")
+    # The shell selects Development; the project's pytest config must still pick Testing.
+    result = installed_project.run("pytest", environment="Development")
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
+    assert re.search(r"configuration: Testing \(from option\)", output), output
     assert re.search(r"\b[1-9]\d* passed", output), output

@@ -59,7 +59,10 @@ def test_aws_deploy_uses_oidc_and_waits_for_configuration(cookies_session):
     assert job["needs"] == ["test-job"]
     assert job["permissions"] == {"contents": "read", "id-token": "write"}
     # Skipped, not failed, until the repository variables are set.
-    assert job["if"] == "github.ref == 'refs/heads/prod' && vars.AWS_DEPLOY_ROLE_ARN != ''"
+    assert job["if"] == (
+        "github.ref == 'refs/heads/prod' && vars.AWS_DEPLOY_ROLE_ARN != ''"
+        " && vars.AWS_REGION != '' && vars.AWS_PIPELINE_NAME != ''"
+    )
     credentials = job["steps"][0]["with"]
     assert credentials["role-to-assume"] == "${{ vars.AWS_DEPLOY_ROLE_ARN }}"
     assert "aws-access-key-id" not in credentials

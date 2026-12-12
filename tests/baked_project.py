@@ -23,7 +23,7 @@ ENVIRONMENTS = {
 
 
 # Read by the generated settings; a developer's shell must not leak them into the tests.
-_LEAKY_PREFIXES = ("DJANGO_", "DATABASE_URL", "S3_STORAGE", "USER_TZ")
+_LEAKY_PREFIXES = ("DJANGO_", "DATABASE_URL", "S3_STORAGE", "USER_TZ", "UV_")
 
 
 def _isolated_env() -> dict[str, str]:
