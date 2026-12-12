@@ -12,23 +12,26 @@ uv run pytest                    # tests; always use the Testing environment (se
 uv run ruff check . --fix        # lint
 uv run ruff format .             # format
 uv run python manage.py <cmd>    # manage.py defaults DJANGO_ENV to Development
-uv run python manage.py makemigrations --check --dry-run   # CI fails on missing migrations
 uv add <package>                 # runtime dependency (uv add --dev for tooling); commit uv.lock
 docker compose up --build        # full local stack on http://localhost:8000 (admin/admin)
 ```
 
-The tests need PostgreSQL. `uv run pytest` expects the docker-compose database on port 5433, or set `DATABASE_URL`.
+Database: docker-compose publishes Postgres on port 5433. `Testing` defaults to it, so `uv run pytest` works with compose running. `Development` defaults to port 5432 (a Postgres on the host), so for host commands against the compose database set `DATABASE_URL=postgresql://{{cookiecutter.__project_slug}}_user:{{cookiecutter.__project_slug}}_pass@127.0.0.1:5433/{{cookiecutter.__project_slug}}_db`.
 
 ## Layout
 
 - `{{cookiecutter.__project_slug}}/`: settings, urls, `locator.py`, `middleware.py`, and the project's own tests in `tests/`
+- `templates/`: project-level templates (`robots.txt`)
 - `ecs/` (Dockerfile, nginx, buildspec), `nginx_compose/`, `docker-compose.yml`: container and local stack
+{%- if cookiecutter.heroku_app_name|length %}
+- `Procfile`: Heroku processes (the release phase runs `migrate`)
+{%- endif %}
 - `.github/workflows/ci.yml`, `.github/dependabot.yml`: CI, deploys and dependency updates
 
 ## Working Rules
 
 - Before implementing, write a short plan: what changes, the approach, and the risks.
-- Before finishing, run `uv run ruff check .`, `uv run ruff format --check .` and `uv run pytest`. CI runs the same checks plus `manage.py check` and a missing-migrations check.
+- Before finishing, run the checks in `.github/workflows/ci.yml`'s test job (ruff lint and format check, `manage.py check`, the missing-migrations check, pytest).
 
 ## Settings and Environments
 
@@ -40,36 +43,37 @@ All configuration lives in `{{cookiecutter.__project_slug}}/settings.py`, read w
 |---|---|---|---|
 | `Development` | FileSystemStorage (`media/`) | JSON + browsable API, Swagger/ReDoc | CORS open, DEBUG on |
 | `Testing` | InMemoryStorage | as Development, no API docs | MD5 hasher; database on port 5433. pytest always uses it |
-| `Staging`, `Production` | S3Storage (`S3_STORAGE`) | JSON only, `NUM_PROXIES = 1` | DEBUG off, secure cookies, `X-Forwarded-Proto` trusted; `DJANGO_SECRET_KEY` and `DATABASE_URL` required |
+| `Staging`, `Production` | S3Storage (`S3_STORAGE`) | JSON only, `NUM_PROXIES = 1` | DEBUG off, secure cookies, `X-Forwarded-Proto` trusted; `DJANGO_SECRET_KEY` and `DATABASE_URL` required at startup |
 
 Per-environment differences key off `ENVIRONMENT_NAME`, `IS_TESTING` or `IS_DEPLOYED` in settings.py. Read new values with an explicit variable name: `env.str`, `env.db`, and the settings.py helpers `env_list` (comma-separated, stripped), `env_flag` and `env_int` (empty means the default, an unparseable value fails at startup). Deployed-only requirements use `local_default(...)`, which makes a variable required in Staging and Production.
 
 Environment variables:
-- `DJANGO_ENV`, `DJANGO_SECRET_KEY`, `DATABASE_URL`, `S3_STORAGE`: see the table above
-- `DJANGO_ALLOWED_HOSTS`, `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_CSRF_TRUSTED_ORIGINS`: comma-separated
+- `DJANGO_ENV`, `DJANGO_SECRET_KEY`, `DATABASE_URL`: see the table above
+- `S3_STORAGE`: the media bucket in Staging and Production. Not checked at startup, so a missing value fails on the first upload
+- `DJANGO_ALLOWED_HOSTS`, `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_CSRF_TRUSTED_ORIGINS`: comma-separated. All three default to empty in Staging and Production, where an unset `DJANGO_ALLOWED_HOSTS` answers every request with 400
 - `DJANGO_USER_TZ`: timezone `TimezoneMiddleware` activates per request (default Asia/Jerusalem)
-- `DJANGO_MEDIA_ROOT`: media files path
+- `DJANGO_MEDIA_ROOT`: media files path (docker-compose sets `/media/`, bind-mounted from `./data/media`)
 - `DJANGO_CSP_REPORT_URI`: where browsers send Content Security Policy reports
 - `DJANGO_SECURE_HSTS_SECONDS` (default 0) and `DJANGO_SECURE_SSL_REDIRECT` (default `SSL_REDIRECT_DEFAULT` in settings.py): opt-in HSTS and http-to-https redirect for Staging and Production. `/health_check` is exempt from the redirect
 
-When you add or change a variable: read it in settings.py, document it in README.md, and add it to the docker-compose.yml environment.
+This list is the variable reference: a template test keeps it equal to the names settings.py reads. When you add a variable, read it in settings.py, list it here, and set it in docker-compose.yml if local runs need it.
 
 ## Architecture
 
-- **Apps**: add project apps to `{{cookiecutter.project_name|replace('-','_')|upper}}_APPS` in settings.py (Django and third-party apps have their own lists). Register models in the app's `admin.py`; put tests in the app's `tests/`.
+- **Apps**: add project apps to the project's own `*_APPS` list in settings.py, after the Django and third-party app lists. Register models in the app's `admin.py`; put tests in the app's `tests/`.
 - **Service locator** (`locator.py`): `ServiceLocator.get_service("name")` returns a singleton of the class whose import string is an uppercase setting. The class must define `service_name`, or `ServiceNotRegisteredError` is raised. Provide a fake implementation for tests.
 - **Timezone**: `TimezoneMiddleware` (`middleware.py`) activates `settings.USER_TZ` for every request.
-- **Middleware order matters**: SecurityMiddleware{% if cookiecutter.heroku_app_name|length %}, then WhiteNoise (static files on Heroku){% endif %}, sessions, CORS, common, CSRF, authentication, `LoginRequiredMiddleware`, messages, clickjacking, CSP, timezone, and `QueryCountMiddleware` last so it counts every query (it logs requests above 50 and 200 queries).
+- **Middleware**: order matters; see `MIDDLEWARE` in settings.py. `CorsMiddleware` sits early, before `CommonMiddleware`. `QueryCountMiddleware` is last so it sees every query. It is active only with DEBUG on (Development, Testing) and logs requests with 5 or more queries, flagging 50 and 200 as medium and high.{% if cookiecutter.heroku_app_name|length %} WhiteNoise follows `SecurityMiddleware` in Staging and Production to serve static files on Heroku.{% endif %}
 
 ## Security
 
 - `LoginRequiredMiddleware` guards every non-API view; mark public views with `login_not_required`.
-- DRF views are exempt from that middleware (DRF opts every APIView out). `DEFAULT_PERMISSION_CLASSES` (`IsAuthenticated`, via simplejwt JWT) is their only guard, so a view with `permission_classes = [AllowAny]` is fully public. Access tokens last 30 days.
+- DRF views are exempt from that middleware (DRF opts every APIView out). `DEFAULT_PERMISSION_CLASSES` (`IsAuthenticated`, via simplejwt JWT) is their only guard, so a view with `permission_classes = [AllowAny]` is fully public. Access tokens last 30 days (`SIMPLE_JWT` in settings.py); consider shortening that for production.
 - Content Security Policy is report-only (`SECURE_CSP_REPORT_ONLY`, `default-src 'self'`). Collect reports with `DJANGO_CSP_REPORT_URI`, tighten the policy, then move it to `SECURE_CSP` to enforce. Swagger UI and ReDoc load assets from a CDN and report violations.
 - Staging and Production trust `X-Forwarded-Proto`: the app must only be reachable through the load balancer or router that sets it.
 - HSTS covers this host only; set `SECURE_HSTS_INCLUDE_SUBDOMAINS` or `SECURE_HSTS_PRELOAD` in settings.py to extend it.
 - `manage.py check --deploy` reports nothing for Staging and Production; keep it that way. Its warnings are silenced only for the security opt-ins left off.
-- Never commit secrets; read them with the `env` reader and document them in README.md.
+- Never commit secrets; read them from environment variables in settings.py.
 
 ## Django REST Framework
 
@@ -104,10 +108,10 @@ When you add or change a variable: read it in settings.py, document it in README
 
 - **Python version**: `.python-version` is the pin (uv, CI and Heroku read it). `requires-python` allows that minor series only, and a test keeps the `ecs/Dockerfile` `FROM` tag equal to it.
 - **Docker** (`ecs/Dockerfile`): multi-stage. It installs the locked runtime dependencies with uv into `/opt/venv`, runs `collectstatic`, and runs as a non-root user. `psycopg[binary]` needs no compiler.
-- **docker-compose**: Postgres 18 (published on port 5433), the app on gunicorn behind nginx on port 8000. On startup it runs migrations, creates the `admin`/`admin` superuser, and collects static files.
-- **CI** (`.github/workflows/ci.yml`): runs on pull requests and on pushes to master, main and prod. Against a Postgres 18 service (the compose image) it runs ruff, `manage.py check`, the missing-migrations check, `migrate` and pytest.
+- **docker-compose**: Postgres 18 (published on port 5433), the app on gunicorn (`--reload`, 180s timeout; the project directory is bind-mounted) behind nginx on port 8000. On startup it runs migrations, creates the `admin`/`admin` superuser, and collects static files.
+- **CI** (`.github/workflows/ci.yml`): runs on pull requests and on pushes to master, main and prod. The test job uses a Postgres service with the compose image.
 {%- if cookiecutter.heroku_app_name|length %}
-- **Heroku**: pushes to master/main deploy after the tests pass (`HEROKU_API_KEY` secret). WhiteNoise serves static files, and the buildpack installs from `uv.lock`. Set `DJANGO_ENV` as a config var.
+- **Heroku**: pushes to master/main deploy after the tests pass. Before the first deploy, replace `YOUR_HEROKU_EMAIL_HERE` in ci.yml, add the `HEROKU_API_KEY` secret, and set the config vars `DJANGO_ENV`, `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS` and `S3_STORAGE` (the Postgres add-on provides `DATABASE_URL`). The buildpack installs from `uv.lock`, the release phase migrates, and WhiteNoise serves static files.
 {%- endif %}
 {%- if cookiecutter.is_aws_app %}
 - **AWS**: pushes to prod start the CodePipeline named by `vars.AWS_PIPELINE_NAME`, through GitHub OIDC (`vars.AWS_DEPLOY_ROLE_ARN`, `vars.AWS_REGION`). The job is skipped until all three variables are set. S3 storage uses django-storages.
@@ -116,4 +120,4 @@ When you add or change a variable: read it in settings.py, document it in README
 
 ## Documentation
 
-Keep README.md current: setup, environment variables (with an example `.env` without real values), custom management commands and the API docs link.
+Keep README.md current for people: setup, custom management commands and the API docs link. Environment variables are listed in this file (see Settings and Environments).
