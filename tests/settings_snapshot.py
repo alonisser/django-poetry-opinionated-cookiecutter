@@ -21,6 +21,7 @@ print(json.dumps({
     "MIDDLEWARE_HEAD": list(s.MIDDLEWARE[:2]),
     "SECURE_SSL_REDIRECT": s.SECURE_SSL_REDIRECT,
     "SECURE_PROXY_SSL_HEADER": list(s.SECURE_PROXY_SSL_HEADER or []),
+    "SECURE_REDIRECT_EXEMPT": s.SECURE_REDIRECT_EXEMPT,
     "SECURE_HSTS_SECONDS": s.SECURE_HSTS_SECONDS,
     "SESSION_COOKIE_SECURE": s.SESSION_COOKIE_SECURE,
     "CSRF_COOKIE_SECURE": s.CSRF_COOKIE_SECURE,
@@ -51,6 +52,7 @@ DEVELOPMENT = {
     ],
     "SECURE_SSL_REDIRECT": False,
     "SECURE_PROXY_SSL_HEADER": [],
+    "SECURE_REDIRECT_EXEMPT": [],
     "SECURE_HSTS_SECONDS": 0,
     "SESSION_COOKIE_SECURE": False,
     "CSRF_COOKIE_SECURE": False,
@@ -80,6 +82,11 @@ DEPLOYED = {
     # Deployments serve HTTPS, so cookies are never sent over plain http.
     "SESSION_COOKIE_SECURE": True,
     "CSRF_COOKIE_SECURE": True,
+    # Every deployment sits behind a proxy (ALB, Heroku router) that sets this header,
+    # so request.is_secure() and https CSRF origins work whether or not it redirects.
+    "SECURE_PROXY_SSL_HEADER": ["HTTP_X_FORWARDED_PROTO", "https"],
+    # Load balancer health checks call over plain http.
+    "SECURE_REDIRECT_EXEMPT": [r"^health_check$"],
     "DB_HOST": "db.deployed",
     "DB_NAME": "deployed_db",
 }
