@@ -56,6 +56,7 @@ jobs:
         run: |
           uv run python manage.py check
           uv run python manage.py makemigrations --check --dry-run
+          # Applies every migration to a clean Postgres (pytest builds its own test database).
           uv run python manage.py migrate
       - name: Run tests
         run: uv run pytest
@@ -89,7 +90,7 @@ jobs:
 
 {%- if cookiecutter.is_aws_app %}
   # Starts the AWS CodePipeline on pushes to prod. Authentication uses GitHub OIDC, so no
-  # long-lived AWS keys are stored. Skipped until these repository variables are set
+  # long-lived AWS keys are stored. Skipped until all these repository variables are set
   # (Settings > Secrets and variables > Actions > Variables):
   #   AWS_DEPLOY_ROLE_ARN - IAM role allowed to call codepipeline:StartPipelineExecution. Its trust
   #     policy MUST pin token.actions.githubusercontent.com:sub to "repo:<org>/<repo>:ref:refs/heads/prod";
@@ -97,7 +98,7 @@ jobs:
   #   AWS_REGION, AWS_PIPELINE_NAME
   deploy-aws:
 {%- raw %}
-    if: github.ref == 'refs/heads/prod' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    if: github.ref == 'refs/heads/prod' && vars.AWS_DEPLOY_ROLE_ARN != '' && vars.AWS_REGION != '' && vars.AWS_PIPELINE_NAME != ''
     needs: [ test-job ]
     runs-on: ubuntu-latest
     timeout-minutes: 10
