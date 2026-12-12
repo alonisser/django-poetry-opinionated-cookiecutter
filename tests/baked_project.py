@@ -13,6 +13,7 @@ DEPLOYED_ENVIRONMENT = {
     "DJANGO_SECRET_KEY": "smoke-test-secret-key-0123456789-0123456789-0123456789",
     "DJANGO_ALLOWED_HOSTS": "example.com",
     "S3_STORAGE": "smoke-test-bucket",
+    "DATABASE_URL": "postgresql://deploy_user:deploy_pass@db.deployed:5432/deployed_db",
 }
 ENVIRONMENTS = {
     "Development": {},
@@ -45,19 +46,20 @@ class BakedProject:
         if environment is None:
             return {}
         return {
-            "DJANGO_SETTINGS_MODULE": f"{self.slug}.settings.{environment.lower()}",
+            "DJANGO_SETTINGS_MODULE": f"{self.slug}.settings",
+            "DJANGO_ENV": environment,
             **ENVIRONMENTS[environment],
         }
 
-    def run(self, *args: str, environment: str | None = "Development") -> subprocess.CompletedProcess:
-        return subprocess.run(
-            ["uv", "run", "--no-sync", *args], cwd=self.path,
-            env={**_isolated_env(), **self.settings_env(environment)}, capture_output=True, text=True,
-        )
+    def run(
+        self, *args: str, environment: str | None = "Development", extra_env: dict[str, str] | None = None,
+    ) -> subprocess.CompletedProcess:
+        env = {**_isolated_env(), **self.settings_env(environment), **(extra_env or {})}
+        return subprocess.run(["uv", "run", "--no-sync", *args], cwd=self.path, env=env, capture_output=True, text=True)
 
-    def shell_json(self, code: str, environment: str | None = "Development"):
+    def shell_json(self, code: str, environment: str | None = "Development", extra_env: dict[str, str] | None = None):
         """Run `code` in `manage.py shell`; it must print one JSON document as its last line."""
-        result = self.run("python", "manage.py", "shell", "-c", code, environment=environment)
+        result = self.run("python", "manage.py", "shell", "-c", code, environment=environment, extra_env=extra_env)
         assert result.returncode == 0, result.stdout + result.stderr
         return json.loads(result.stdout.strip().splitlines()[-1])
 

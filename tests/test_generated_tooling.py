@@ -7,7 +7,7 @@ from conftest import DEFAULT_CONTEXT
 from workflow_rules import load_workflow
 
 UNSCANNED = {"uv.lock"}
-RETIRED = ("poetry", "django-configurations", "django_configuration", "import configurations", "from configurations")
+RETIRED = ("poetry", "django-configurations", "django_configuration", "import configurations", "from configurations", "configurations.")
 
 
 @pytest.fixture(scope="module")
@@ -71,8 +71,9 @@ def test_ci_tests_against_the_compose_postgres(baked):
 
 def test_tests_always_select_the_testing_configuration(baked):
     pytest_ini = tomllib.loads((baked / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"]
-    # The command-line option outranks DJANGO_SETTINGS_MODULE from the shell, CI or compose.
-    assert pytest_ini["ini_options"]["addopts"] == "--ds=test_project.settings.testing"
+    # Both outrank DJANGO_SETTINGS_MODULE and DJANGO_ENV from the shell, CI or compose.
+    assert pytest_ini["ini_options"]["addopts"] == "--ds=test_project.settings"
+    assert pytest_ini["ini_options"]["env"] == ["DJANGO_ENV=Testing"]
 
 
 def test_dependabot_tracks_every_pin(baked):
