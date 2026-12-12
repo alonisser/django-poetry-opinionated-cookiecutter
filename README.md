@@ -4,6 +4,8 @@
 
 ## Opinionated means:
 
+* Python 3.15 and Django 6.1 by default (the `python_version` and `django_version` options)
+
 * Using [uv](https://docs.astral.sh/uv/) to manage Python, dependencies, lint and format (ruff)
 
 * Using [django-environ](https://github.com/joke2k/django-environ) in a single settings file, with the
@@ -27,6 +29,9 @@
 * Deployable: Built in aws codebuild, Working dockerfile, nginx to serve static files, aws boto for s3 integration
 
 * health check endpoint
+
+* JWT authentication for the API, `LoginRequiredMiddleware` for everything else, and a
+  report-only Content Security Policy to tighten and enforce
 * Ready with initial ci for github actions or codebuild aws ci
 
 ### Easy local development for frontend users
@@ -68,7 +73,12 @@ cookiecutter and verifies a generated project is sane. There are two tiers:
   `uv sync --locked`, and then, **without a database**, check every settings
   environment (Development, Testing, Staging, Production): system checks, the
   settings each one resolves to, the HTTP routes, and the WSGI/ASGI entry points.
-  They also run the generated project's own tests. These need network access.
+  They also run the generated project's own tests against a throwaway Postgres
+  container (`docker` marker; skipped without Docker). These need network access.
+
+CI runs the suite for every entry of a Python × Django matrix in
+`.github/workflows/test-template.yml`. To test another version, add it to the
+matrix; locally, run under that Python and set `SMOKE_DJANGO_VERSION` (e.g. `6.2`).
 
 The test tooling is managed with [uv](https://docs.astral.sh/uv/). The Python
 version comes from `.python-version` and the dependencies from `uv.lock`:
