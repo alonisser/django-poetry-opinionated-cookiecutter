@@ -5,7 +5,7 @@
 * Report-only Content Security Policy, `LoginRequiredMiddleware`, and secure-only cookies in Staging and Production; `manage.py check --deploy` is clean
 * Postgres 18 in docker-compose and CI
 * Hardened GitHub Actions: pinned actions, least-privilege permissions, timeouts, and Dependabot for uv, Docker and Actions
-* The generated project's agent doc is `AGENTS.md` (`CLAUDE.md` points to it); `KNOWLEDGEBASE.md` is merged into it
+* The generated project's only agent doc is `AGENTS.md`, which Claude Code reads natively: `KNOWLEDGEBASE.md` is merged into it and `CLAUDE.md` is removed
 
 Migrating an existing generated project:
 * `DJANGO_CONFIGURATION` becomes `DJANGO_ENV`, with the same values (`Development`, `Testing`, `Staging`, `Production`). `DJANGO_SETTINGS_MODULE` stays `<project>.settings`
