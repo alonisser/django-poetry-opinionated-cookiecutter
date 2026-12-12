@@ -71,9 +71,11 @@ if IS_DEPLOYED:
     SECURE_SSL_REDIRECT = True
 {%- endif %}
 
-# Report-only: browsers log violations instead of blocking. Tighten it, add a
-# "report-uri", then move it to SECURE_CSP to enforce.
+# Report-only: browsers log violations instead of blocking. Collect them at
+# DJANGO_CSP_REPORT_URI, tighten the policy, then move it to SECURE_CSP to enforce.
 SECURE_CSP_REPORT_ONLY = {"default-src": [CSP.SELF]}
+if _csp_report_uri := env.str("DJANGO_CSP_REPORT_URI", default=""):
+    SECURE_CSP_REPORT_ONLY["report-uri"] = _csp_report_uri
 
 THIRD_PARTY_APPS = [
     "corsheaders",
@@ -138,6 +140,8 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                # CSP nonces for templates (the admin uses them) once a policy adds CSP.NONCE.
+                "django.template.context_processors.csp",
             ],
         },
     },

@@ -31,8 +31,9 @@ from {{cookiecutter.__project_slug}} import views
 
 admin.site.site_header = "{{cookiecutter.project_name}} admin site"
 
-# DRF views are exempt from LoginRequiredMiddleware and authenticate with JWT instead;
-# other public views need login_not_required.
+# LoginRequiredMiddleware does not guard DRF views (DRF exempts every APIView): they rely
+# only on DEFAULT_PERMISSION_CLASSES (IsAuthenticated, via JWT), so an AllowAny view is
+# fully public. Other public views need login_not_required.
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("health_check", views.healthcheck, name="healthcheck"),
