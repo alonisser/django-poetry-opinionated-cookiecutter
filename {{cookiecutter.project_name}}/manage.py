@@ -1,19 +1,21 @@
 #!/usr/bin/env python
 """Django's command-line utility for administrative tasks."""
+
 import os
 import sys
 
-os.environ.setdefault('DJANGO_CONFIGURATION', 'Development')
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', '{{cookiecutter.__project_slug}}.settings')
+os.environ.setdefault("DJANGO_CONFIGURATION", "Development")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "{{cookiecutter.__project_slug}}.settings")
 
-if sys.argv[0] and sys.argv[0].find('django_test_manage.py'):
+if sys.argv[0] and sys.argv[0].find("django_test_manage.py"):
     import configurations
+
     configurations.setup()
 
 
 def main():
     """Run administrative tasks."""
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', '{{cookiecutter.__project_slug}}.settings')
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "{{cookiecutter.__project_slug}}.settings")
     try:
         from configurations.management import execute_from_command_line
     except ImportError as exc:
@@ -25,5 +27,5 @@ def main():
     execute_from_command_line(sys.argv)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

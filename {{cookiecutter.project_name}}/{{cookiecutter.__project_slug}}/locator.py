@@ -1,7 +1,7 @@
-# -*- coding: utf-8 -*
 import os
-from django.utils.module_loading import import_string
+
 from django.conf import settings
+from django.utils.module_loading import import_string
 
 
 class ServiceNotRegisteredError(Exception):
@@ -11,7 +11,7 @@ class ServiceNotRegisteredError(Exception):
         super().__init__(self.message)
 
 
-class ServiceLocator(object):
+class ServiceLocator:
     """
     not "really" a service locator (as defined and used in .NET shit , But a good place to put it all.
     Allowing me to interchange between fake services (for testing) and "real" services for production
@@ -31,11 +31,11 @@ class ServiceLocator(object):
             )
         try:
             module = import_string(service_class)
-        except ImportError:
+        except ImportError as error:
             raise ServiceNotRegisteredError(
                 service_name=service_name,
                 message=f"Couldn't import {service_name}. Your import string from settings.py might be wrong: {service_class}",
-            )
+            ) from error
 
         return module
 
@@ -53,10 +53,10 @@ class ServiceLocator(object):
     def _get_instance(cls, instance_type):
         try:
             key = instance_type.service_name
-        except AttributeError:
+        except AttributeError as error:
             raise ServiceNotRegisteredError(
                 message=f"Your service {instance_type} is missing the attr 'service_name'",
-            )
+            ) from error
 
         if cls.singletons.get(key) is None:
             cls.singletons[key] = instance_type()
