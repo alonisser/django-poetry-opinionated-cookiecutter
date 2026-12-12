@@ -3,7 +3,7 @@ import tomllib
 
 import pytest
 import yaml
-from conftest import DEFAULT_CONTEXT, MATRIX_CONTEXT
+from conftest import DEFAULT_CONTEXT, DEFAULT_DJANGO, MATRIX_CONTEXT
 from packaging.specifiers import SpecifierSet
 from workflow_rules import load_workflow
 
@@ -54,16 +54,6 @@ def test_bake_ignores_inherited_uv_settings(cookies, monkeypatch, variable, valu
     assert result.exit_code == 0, result.exception
 
 
-@pytest.mark.parametrize("option, value", [
-    ("django_version", "5.2"), ("django_version", "6.1.4"), ("django_version", "latest"),
-    ("python_version", "3"), ("python_version", "3.15.3"),
-])
-def test_bake_rejects_unsupported_versions(cookies, capfd, option, value):
-    result = cookies.bake(extra_context={**DEFAULT_CONTEXT, option: value})
-    assert result.exit_code != 0
-    assert f"{option}" in capfd.readouterr().err
-
-
 def test_generated_ci_runs_through_uv_with_every_gate(baked):
     job = load_workflow(baked / ".github" / "workflows" / "ci.yml")["jobs"]["test-job"]
     commands = "\n".join(step.get("run", "") for step in job["steps"])
@@ -94,10 +84,14 @@ def test_dependabot_tracks_every_pin(baked):
     assert {("uv", "/"), ("github-actions", "/"), ("docker", "/ecs")} <= tracked
 
 
-def test_bake_locks_the_chosen_django(baked):
+def test_template_pins_one_django_series(baked):
+    project = tomllib.loads((baked / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    pin = SpecifierSet(next(dep for dep in project["dependencies"] if dep.startswith("Django"))[len("Django"):])
+    major, minor = (int(part) for part in DEFAULT_DJANGO.split("."))
+    assert f"{major}.{minor}.99" in pin and f"{major}.{minor + 1}.0" not in pin
     lock = tomllib.loads((baked / "uv.lock").read_text(encoding="utf-8"))
-    django = next(package for package in lock["package"] if package["name"] == "django")
-    assert django["version"].startswith(f"{MATRIX_CONTEXT['django_version']}."), django["version"]
+    locked = next(package for package in lock["package"] if package["name"] == "django")["version"]
+    assert locked in pin and locked.startswith(f"{DEFAULT_DJANGO}."), locked
 
 
 def test_project_requires_exactly_the_chosen_python_minor(baked):

@@ -4,7 +4,7 @@ import subprocess
 import tomllib
 
 import pytest
-from conftest import DEFAULT_CONTEXT, MATRIX_CONTEXT
+from conftest import DEFAULT_CONTEXT, bake_for_matrix
 from docker_support import require_docker
 from packaging.specifiers import SpecifierSet
 
@@ -14,9 +14,7 @@ UV_IMAGE = re.compile(r"^COPY --from=ghcr\.io/astral-sh/uv:(?P<version>[\d.]+)\S
 @pytest.fixture(scope="module")
 def baked(cookies_session):
     # The matrix Python and Django, so each CI leg builds its own python:<version> image.
-    result = cookies_session.bake(extra_context={**DEFAULT_CONTEXT, **MATRIX_CONTEXT})
-    assert result.exit_code == 0, result.exception
-    return result.project_path
+    return bake_for_matrix(cookies_session, DEFAULT_CONTEXT).project_path
 
 
 def test_docker_uv_satisfies_the_project_required_version(baked):

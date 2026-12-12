@@ -1,21 +1,35 @@
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 import pytest
-from baked_project import BakedProject
+from baked_project import BakedProject, pin_django
 
 # The default cookiecutter context used by most tests. `project_name` is the only
 # required key (it is `null` in cookiecutter.json).
 DEFAULT_CONTEXT = {"project_name": "test_project"}
-TEMPLATE_DEFAULTS = json.loads((Path(__file__).resolve().parent.parent / "cookiecutter.json").read_text(encoding="utf-8"))
+TEMPLATE_ROOT = Path(__file__).resolve().parent.parent
+TEMPLATE_DEFAULTS = json.loads((TEMPLATE_ROOT / "cookiecutter.json").read_text(encoding="utf-8"))
+# The Django series the template pins, read from the one place it is set.
+DEFAULT_DJANGO = re.search(
+    r'"Django>=(\d+\.\d+)\.',
+    (TEMPLATE_ROOT / "{{cookiecutter.project_name}}" / "pyproject.toml").read_text(encoding="utf-8"),
+)[1]
 # The template CI's matrix: bakes target the Python running the tests (setup-uv's
-# matrix Python in CI) and SMOKE_DJANGO_VERSION; local runs use the template default.
-MATRIX_CONTEXT = {
-    "python_version": f"{sys.version_info.major}.{sys.version_info.minor}",
-    "django_version": os.environ.get("SMOKE_DJANGO_VERSION") or TEMPLATE_DEFAULTS["django_version"],
-}
+# matrix Python in CI). The smoke tests swap in SMOKE_DJANGO_VERSION's Django when set.
+MATRIX_CONTEXT = {"python_version": f"{sys.version_info.major}.{sys.version_info.minor}"}
+MATRIX_DJANGO = os.environ.get("SMOKE_DJANGO_VERSION") or DEFAULT_DJANGO
+
+
+def bake_for_matrix(cookies, context):
+    """Bake `context` for the matrix Python, then pin the matrix Django if it isn't the template's."""
+    result = cookies.bake(extra_context={**context, **MATRIX_CONTEXT})
+    assert result.exit_code == 0, result.exception
+    if MATRIX_DJANGO != DEFAULT_DJANGO:
+        pin_django(result.project_path, MATRIX_DJANGO)
+    return result
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -51,11 +65,10 @@ SMOKE_VARIANTS = {
 @pytest.fixture(scope="session", params=SMOKE_VARIANTS)
 def installed_project(request, cookies_session):
     """Bake each variant once per session and install the generated project's dependencies with uv."""
-    result = cookies_session.bake(extra_context={**SMOKE_VARIANTS[request.param], **MATRIX_CONTEXT})
-    assert result.exit_code == 0, result.exception
+    result = bake_for_matrix(cookies_session, SMOKE_VARIANTS[request.param])
     project = BakedProject(
         path=result.project_path, slug=result.context["__project_slug"], variant=request.param,
-        django_version=MATRIX_CONTEXT["django_version"],
+        django_version=MATRIX_DJANGO,
     )
     project.install(MATRIX_CONTEXT["python_version"])
     return project

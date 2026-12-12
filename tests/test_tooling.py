@@ -4,7 +4,7 @@ import tomllib
 from pathlib import Path
 
 import yaml
-from conftest import TEMPLATE_DEFAULTS
+from conftest import DEFAULT_DJANGO, TEMPLATE_DEFAULTS
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE_CI = REPO_ROOT / ".github" / "workflows" / "test-template.yml"
@@ -37,7 +37,7 @@ def test_template_ci_matrix_covers_the_defaults():
     job = yaml.safe_load(TEMPLATE_CI.read_text(encoding="utf-8"))["jobs"]["test"]
     matrix = job["strategy"]["matrix"]
     assert TEMPLATE_DEFAULTS["python_version"] in matrix["python"]
-    assert TEMPLATE_DEFAULTS["django_version"] in matrix["django"]
+    assert DEFAULT_DJANGO in matrix["django"]
     setup_uv = next(step for step in job["steps"] if step.get("uses", "").startswith("astral-sh/setup-uv@"))
     # The tests bake for the Python running them, so the matrix Python must run the tests.
     assert setup_uv["with"]["python-version"] == "${{ matrix.python }}"
