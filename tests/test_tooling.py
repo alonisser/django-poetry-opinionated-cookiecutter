@@ -31,7 +31,6 @@ def test_python_version_satisfies_requires_python():
 
 def test_template_tooling_runs_the_default_python():
     assert (REPO_ROOT / ".python-version").read_text().strip() == TEMPLATE_DEFAULTS["python_version"]
-    assert "__min_python_version" not in TEMPLATE_DEFAULTS
 
 
 def test_template_ci_matrix_covers_the_defaults():

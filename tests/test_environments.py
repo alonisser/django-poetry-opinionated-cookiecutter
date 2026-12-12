@@ -25,7 +25,10 @@ health = client.get(reverse("healthcheck"), secure=True)
 print(json.dumps({
     "health": [health.status_code, health.json() if health.status_code == 200 else None],
     "unlisted_host": Client(HTTP_HOST="%s").get(reverse("healthcheck"), secure=True).status_code,
+    # DRF views are public here without a login: 200, not a redirect to the login page.
     "schema": client.get("/api/schema/", secure=True).status_code,
+    "swagger": client.get("/api/schema/swagger-ui/", secure=True).status_code,
+    "redoc": client.get("/api/schema/redoc/", secure=True).status_code,
 }))
 """ % UNLISTED_HOST
 
@@ -87,6 +90,8 @@ def test_http_routes_per_environment(installed_project, environment):
         "health": [200, {"status": "OK"}],
         "unlisted_host": 400,
         "schema": 200 if environment == "Development" else 404,
+        "swagger": 200 if environment == "Development" else 404,
+        "redoc": 200 if environment == "Development" else 404,
     }
 
 
