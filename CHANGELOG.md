@@ -17,8 +17,9 @@ Migrating an existing generated project:
 * Staging and Production trust `X-Forwarded-Proto`: keep the app reachable only through the load balancer or router
 * `DJANGO_SECURE_SSL_REDIRECT` and `DJANGO_SECURE_HSTS_SECONDS` must parse (e.g. `true`/`false`, an integer); a bad value fails at startup
 * Non-API views need a login unless decorated with `login_not_required`
-* The AWS deploy job authenticates with GitHub OIDC: set the `AWS_DEPLOY_ROLE_ARN`, `AWS_REGION` and `AWS_PIPELINE_NAME` repository variables instead of AWS key secrets
-* Replace `poetry install` / `poetry run` with `uv sync` / `uv run`
+* The AWS deploy job is live (it was commented out) and authenticates with GitHub OIDC instead of AWS key secrets. Once the `AWS_DEPLOY_ROLE_ARN`, `AWS_REGION` and `AWS_PIPELINE_NAME` repository variables are set, every push to prod starts the CodePipeline. The role's trust policy must pin `token.actions.githubusercontent.com:sub` to the repo's prod ref
+* Replace `poetry install` / `poetry run` with `uv sync` / `uv run`: move dependencies to `[project]` and `[dependency-groups]`, delete `[tool.poetry]` and `poetry.lock`, and run `uv lock`
+* Postgres 18: docker-compose mounts `./data/postgres` at `/var/lib/postgresql` (versioned data directories). A database from an older major does not carry over: `pg_dump` it first and restore it into the new container
 
 12.4.23
 * Fixing docker image to be cachable correctly
