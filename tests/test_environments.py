@@ -6,7 +6,7 @@ its entry points.
 """
 import pytest
 from baked_project import DEPLOYED_ENVIRONMENT, ENVIRONMENTS
-from settings_snapshot import EXPECTED, OVERRIDDEN, OVERRIDES, SNAPSHOT_CODE
+from settings_snapshot import EXPECTED, OVERRIDDEN, OVERRIDES, snapshot
 
 pytestmark = pytest.mark.smoke
 
@@ -32,12 +32,6 @@ print(json.dumps({
 }))
 """ % UNLISTED_HOST
 
-
-def snapshot(project, environment, extra_env=None):
-    values = project.shell_json(SNAPSHOT_CODE, environment=environment, extra_env=extra_env)
-    values["MEDIA_ROOT"] = values["MEDIA_ROOT"].replace(str(project.path), "<project>")
-    values["DB_NAME"] = values["DB_NAME"].replace(project.slug, "<slug>")
-    return values
 
 
 @pytest.mark.parametrize("environment", ENVIRONMENTS)

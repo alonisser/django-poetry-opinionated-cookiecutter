@@ -39,3 +39,12 @@ def test_generated_project_ships_passing_tests(installed_project):
     # The generated test_locator checks that the run resolved the Testing configuration.
     assert re.search(rf"settings: {installed_project.slug}\.settings \(from option\)", output), output
     assert re.search(r"\b[1-9]\d* passed", output), output
+
+
+@pytest.mark.database
+def test_generated_project_migrates_the_database(installed_project):
+    # CI's database service starts empty, so there this applies every migration from scratch.
+    result = installed_project.run(
+        "python", "manage.py", "migrate", "--noinput", extra_env={"DATABASE_URL": require_database()}
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

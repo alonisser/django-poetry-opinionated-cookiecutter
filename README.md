@@ -73,10 +73,11 @@ cookiecutter and verifies a generated project is sane. There are two tiers:
 * **Smoke tests** (`smoke` marker) – bake the default and Heroku variants, run
   `uv sync --locked`, and then, **without a database**, check every settings
   environment (Development, Testing, Staging, Production): system checks, the
-  settings each one resolves to, the HTTP routes, and the WSGI/ASGI entry points.
+  settings each one resolves to, the HTTP routes, the WSGI/ASGI entry points, and
+  `check --deploy` for Staging and Production (zero warnings allowed).
   These need network access.
-* **Database tests** (`database` marker) – run the generated project's own tests
-  against the Postgres in `SMOKE_DATABASE_URL`. Locally they are skipped without it;
+* **Database tests** (`database` marker) – run `migrate` and the generated project's own
+  tests against the Postgres in `SMOKE_DATABASE_URL`. Locally they are skipped without it;
   in CI (a `db` service in the workflow) they fail without it:
 
   ```
