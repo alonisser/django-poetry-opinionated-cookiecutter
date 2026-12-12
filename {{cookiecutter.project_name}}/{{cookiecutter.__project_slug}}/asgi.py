@@ -11,7 +11,7 @@ import os
 
 from django.core.asgi import get_asgi_application
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', '{{cookiecutter.__project_slug}}.settings')
-os.environ.setdefault('DJANGO_CONFIGURATION', 'Development')
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "{{cookiecutter.__project_slug}}.settings")
+os.environ.setdefault("DJANGO_CONFIGURATION", "Development")
 
 application = get_asgi_application()

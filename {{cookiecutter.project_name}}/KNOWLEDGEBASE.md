@@ -17,7 +17,7 @@ This is an opinionated Django REST API project built with best practices and mod
 **Implementation Pattern**:
 ```python
 class Base(Configuration):
-    SECRET_KEY = values.Value('default')
+    SECRET_KEY = values.Value("default")
     DATABASES = values.DatabaseURLValue("postgresql://...")
     ALLOWED_HOSTS = values.ListValue([])
 ```
@@ -45,14 +45,16 @@ class Base(Configuration):
 **Usage Pattern**:
 ```python
 # Define service in settings.py
-MY_SERVICE = 'path.to.MyServiceClass'
+MY_SERVICE = "path.to.MyServiceClass"
+
 
 # Service class implementation
 class MyServiceClass:
-    service_name = 'my_service'  # Required attribute
+    service_name = "my_service"  # Required attribute
+
 
 # Get service instance
-service = ServiceLocator.get_service('my_service')
+service = ServiceLocator.get_service("my_service")
 ```
 
 **Important**: Services must have a `service_name` attribute or ServiceNotRegisteredError will be raised.
@@ -85,9 +87,9 @@ service = ServiceLocator.get_service('my_service')
 - **psycopg 3.2+**: Modern PostgreSQL adapter (psycopg3, not psycopg2)
 
 ### Package Management
-- **Poetry**: All dependency management through poetry
+- **uv**: Python, virtualenv and dependency management (`uv.lock` pins exact versions)
 - **pyproject.toml**: Single source of truth for dependencies and tools
-- **package-mode: false**: Project is an application, not a library
+- **`[tool.uv] package = false`**: Project is an application, not a library
 
 ### Storage & Media
 - **django-storages**: Pluggable storage backends
@@ -156,12 +158,11 @@ The project supports three deployment targets with different configurations:
 ### Docker Implementation Details
 
 **Dockerfile** (`ecs/Dockerfile`):
-1. Uses Python slim-bookworm base image
-2. Installs gcc (build only), libpq-dev (runtime)
-3. Installs Poetry globally
-4. Configures Poetry without virtualenvs (`virtualenvs.create false`)
-5. Installs dependencies, then removes gcc to reduce image size
-6. Runs collectstatic during build
+1. Uses the official Python slim image (tag kept equal to `.python-version` by a test)
+2. Copies the pinned uv binary from its official image
+3. Installs the locked runtime dependencies (`uv sync --locked --no-dev`) into `/opt/venv`, in a cached layer
+4. Needs no compiler or libpq: `psycopg[binary]` ships wheels
+5. Runs collectstatic during build
 
 **Docker Compose Features**:
 - Volume mounts for hot reloading (`.:/srv/app`)
@@ -210,14 +211,14 @@ The project supports three deployment targets with different configurations:
 
 ### GitHub Actions Workflow
 
-**Triggers**: Push and pull requests (except dependabot pushes)
+**Triggers**: Pull requests, and pushes to master/main/prod
 
 **Test Job**:
-1. Runs in Python container
-2. PostgreSQL 16 service container
-3. Installs Poetry via install script
-4. Runs Django tests with verbose output
-5. Uses Testing configuration
+1. Sets up uv (Python from `.python-version`) and runs `uv sync --locked`
+2. PostgreSQL 18 service container
+3. Lints and format-checks with ruff
+4. Runs `manage.py check`, a missing-migrations check and migrations
+5. Runs pytest with the Testing configuration
 
 **Deploy Job** (conditional):
 {%- if cookiecutter.heroku_app_name|length %}
@@ -343,8 +344,8 @@ This project includes django-import-export:
 4. Add to example .env documentation
 
 ### When Adding Dependencies
-1. Use `poetry add <package>` (runtime) or `poetry add --dev <package>` (dev)
-2. Commit updated poetry.lock
+1. Use `uv add <package>` (runtime) or `uv add --dev <package>` (dev)
+2. Commit the updated uv.lock
 3. Consider environment-specific dependencies (e.g., whitenoise for Heroku)
 
 ## Performance Best Practices
@@ -369,12 +370,12 @@ This project includes django-import-export:
 ## Maintenance Notes
 
 ### Dependency Updates
-- Django is pinned to ^5.2 (will accept 5.x updates)
-- PostgreSQL version in docker-compose: 16
-- Regularly update dependencies via `poetry update`
+- `pyproject.toml` holds lower bounds only; `uv.lock` pins the exact versions
+- The PostgreSQL image is set in docker-compose.yml; CI uses the same image (enforced by the template's tests)
+- Regularly update dependencies via `uv lock --upgrade` (Dependabot also opens PRs)
 
 ### Testing
-- Default test command: `python manage.py test -v 3`
+- Default test command: `uv run pytest` (pyproject.toml selects the Testing configuration)
 - Uses Testing configuration (fast password hasher)
 - Requires PostgreSQL service running
 - GitHub Actions provides PostgreSQL 16 service container

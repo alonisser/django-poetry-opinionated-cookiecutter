@@ -1,1 +1,9 @@
 data/
+.venv/
+.git/
+.github/
+.env*
+__pycache__/
+*.pyc
+static/
+media/

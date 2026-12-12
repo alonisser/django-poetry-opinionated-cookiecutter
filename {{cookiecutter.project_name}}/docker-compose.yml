@@ -14,7 +14,7 @@ services:
       - web
 
   db:
-    image: postgres:17
+    image: postgres:18
     container_name: postgres_{{cookiecutter.__project_slug}}
     environment:
       - POSTGRES_DB={{cookiecutter.__project_slug}}_db #todo
@@ -23,7 +23,8 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - ./data/postgres:/var/lib/postgresql/data
+      # Postgres 18+ images keep versioned data dirs under /var/lib/postgresql.
+      - ./data/postgres:/var/lib/postgresql
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U {{cookiecutter.__project_slug}}_user -d {{cookiecutter.__project_slug}}_db -p 5432" ]
       interval: 10s
@@ -33,6 +34,8 @@ services:
     build:
       context: .
       dockerfile: ./ecs/Dockerfile
+    # Local development only: writes into host bind mounts owned by the host user.
+    user: root
 
     environment:
       - DJANGO_ALLOWED_HOSTS=web,localhost,127.0.0.1

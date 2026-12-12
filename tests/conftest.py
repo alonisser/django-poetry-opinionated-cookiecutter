@@ -1,5 +1,4 @@
 import os
-import shutil
 import sys
 
 import pytest
@@ -42,9 +41,7 @@ SMOKE_VARIANTS = {
 
 @pytest.fixture(scope="session", params=SMOKE_VARIANTS)
 def installed_project(request, cookies_session):
-    """Bake each variant once per session and install the generated project's dependencies."""
-    if shutil.which("poetry") is None:
-        pytest.skip("poetry is not installed")
+    """Bake each variant once per session and install the generated project's dependencies with uv."""
     # Bake against the running interpreter so the project's python constraint matches it.
     running_python = f"{sys.version_info.major}.{sys.version_info.minor}"
     result = cookies_session.bake(
@@ -54,5 +51,5 @@ def installed_project(request, cookies_session):
     project = BakedProject(
         path=result.project_path, slug=result.context["__project_slug"], variant=request.param
     )
-    project.install(os.environ.get("SMOKE_PYTHON", sys.executable))
+    project.install(running_python)
     return project

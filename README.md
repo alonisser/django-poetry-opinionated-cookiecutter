@@ -4,7 +4,7 @@
 
 ## Opinionated means:
 
-* Using [poetry](https://python-poetry.org/) to manage dependencies
+* Using [uv](https://docs.astral.sh/uv/) to manage Python, dependencies, lint and format (ruff)
 
 * Using [django-configurations](https://github.com/jazzband/django-configurations) to setup a class based, different
   environments in settings, most configurations defined with environment variables
@@ -44,21 +44,16 @@ docker-compose up --build
 
 ## Prerequisite
 
-1. Pipx - The recommended way to install and run
-   cookiecutter - [Install Pipx instructions](https://github.com/pypa/pipx?tab=readme-ov-file#install-pipx)
-
-2. Cookiecutter - Install cookiecutter with
-   pipx [Documentation](https://cookiecutter.readthedocs.io/en/stable/README.html#installation)
-    ```shell
-   pipx install cookiecutter
-    ```
+1. [uv](https://docs.astral.sh/uv/getting-started/installation/) - runs cookiecutter, and
+   generating a project runs `uv lock`, so it needs uv on `PATH` and network access.
+   Generation fails if either is missing.
 
 ## How to work with this
 
 1. Install the prerequisites
 2. Run cookiecutter with this template
     ```shell
-    pipx run cookiecutter https://github.com/alonisser/django-poetry-opinionated-cookiecutter
+    uvx cookiecutter https://github.com/alonisser/django-poetry-opinionated-cookiecutter
     ```
 
 ## Running the tests
@@ -70,7 +65,7 @@ cookiecutter and verifies a generated project is sane. There are two tiers:
   cookiecutter tags and that the post-gen hook behaves. No install or database
   needed.
 * **Smoke tests** (`smoke` marker) – bake the default and Heroku variants, run
-  `poetry install`, and then, **without a database**, check every settings
+  `uv sync --locked`, and then, **without a database**, check every settings
   environment (Development, Testing, Staging, Production): system checks, the
   settings each one resolves to, the HTTP routes, and the WSGI/ASGI entry points.
   They also run the generated project's own tests. These need network access.

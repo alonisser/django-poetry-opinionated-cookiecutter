@@ -1,10 +1,10 @@
 # AI Agent Instructions
 
-This is an opinionated Django REST API project using Poetry for dependency management.
+This is an opinionated Django REST API project using uv for Python, dependency management and tooling.
 
 ## Project Overview
 
-- Poetry for dependency management
+- uv for Python, dependency management and tooling
 - Django 6+ with Django REST Framework
 - PostgreSQL as the default database
 - django-configurations for environment-based settings
@@ -16,7 +16,7 @@ This is an opinionated Django REST API project using Poetry for dependency manag
 
 - **Backend**: Django 6+, Django REST Framework 3.16+
 - **Database**: PostgreSQL (via psycopg 3.3+)
-- **Package Management**: Poetry
+- **Package Management**: uv (`pyproject.toml` + `uv.lock`)
 - **Configuration**: django-configurations 2.5+
 - **API Documentation**: drf-spectacular (OpenAPI/Swagger)
 - **Authentication**: djangorestframework-simplejwt
@@ -52,29 +52,29 @@ Keep plans brief and actionable.
 
 ### Python Tooling
 
-**IMPORTANT**: This is a **poetry-based project** - always use `poetry run` prefix for all Python commands. Never use `uv`, `python`, or `python3` directly.
+**IMPORTANT**: This is a **uv-based project** - always use the `uv run` prefix for Python commands. Never run bare `python`, `python3` or `pip`.
 
 ```bash
-# FIRST: Verify dependencies are installed (run if tools like ruff are missing)
-poetry install
+# FIRST: install the locked dependencies (run if tools like ruff are missing)
+uv sync
 
-# Verify poetry environment is working
-poetry run python --version
+# Run the tests
+uv run pytest
 
 # Check code with ruff
-poetry run ruff check .
+uv run ruff check .
 
 # Auto-fix issues with ruff
-poetry run ruff check . --fix
+uv run ruff check . --fix
 
 # Format code with ruff
-poetry run ruff format
+uv run ruff format .
 
-# Verify Python syntax
-poetry run python -m py_compile <file.py>
+# Add a dependency (updates pyproject.toml and uv.lock)
+uv add <package>
 ```
 
-**If a tool like `ruff` is "Command not found"**, run `poetry install` or `make init-dev` first.
+**If a tool like `ruff` is "Command not found"**, run `uv sync` first.
 
 ### General
 - Prefer iteration and modularization over code duplication
