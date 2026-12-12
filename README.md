@@ -71,25 +71,25 @@ cookiecutter and verifies a generated project is sane. There are two tiers:
   needed.
 * **Smoke test** (`smoke` marker) – bakes a project, runs `poetry install`, and
   then `manage.py check` to prove the generated Django app boots without errors
-  and **without a database**. This one needs network access and Python 3.13+.
+  and **without a database**. This one needs network access.
 
-Set up a virtualenv and install the test tooling:
+The test tooling is managed with [uv](https://docs.astral.sh/uv/). The Python
+version comes from `.python-version` and the dependencies from `uv.lock`:
 
 ```shell
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
+uv sync
 ```
 
 Run everything:
 
 ```shell
-pytest
+uv run pytest
 ```
 
 Run only the fast tests (skip the slow install-and-run smoke test):
 
 ```shell
-pytest -m "not smoke"
+uv run pytest -m "not smoke"
 ```
 
 CI runs the full suite on every pull request (see
