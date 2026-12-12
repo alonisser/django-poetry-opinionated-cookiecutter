@@ -45,8 +45,7 @@ class BakedProject:
         if environment is None:
             return {}
         return {
-            "DJANGO_SETTINGS_MODULE": f"{self.slug}.settings",
-            "DJANGO_CONFIGURATION": environment,
+            "DJANGO_SETTINGS_MODULE": f"{self.slug}.settings.{environment.lower()}",
             **ENVIRONMENTS[environment],
         }
 

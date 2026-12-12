@@ -7,6 +7,7 @@ from conftest import DEFAULT_CONTEXT
 from workflow_rules import load_workflow
 
 UNSCANNED = {"uv.lock"}
+RETIRED = ("poetry", "django-configurations", "django_configuration", "import configurations", "from configurations")
 
 
 @pytest.fixture(scope="module")
@@ -20,10 +21,12 @@ def test_bake_writes_a_lockfile(baked):
     assert (baked / "uv.lock").is_file()
 
 
-def test_no_generated_file_mentions_poetry(baked):
+def test_no_generated_file_mentions_retired_tools(baked):
     for path in baked.rglob("*"):
         if path.is_file() and path.name not in UNSCANNED and ".venv" not in path.parts:
-            assert "poetry" not in path.read_text(encoding="utf-8").lower(), path.relative_to(baked)
+            text = path.read_text(encoding="utf-8").lower()
+            for term in RETIRED:
+                assert term not in text, f"{path.relative_to(baked)} mentions {term}"
 
 
 def test_bake_fails_without_uv(cookies, monkeypatch, tmp_path, capfd):
@@ -68,8 +71,8 @@ def test_ci_tests_against_the_compose_postgres(baked):
 
 def test_tests_always_select_the_testing_configuration(baked):
     pytest_ini = tomllib.loads((baked / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"]
-    # Command-line options outrank DJANGO_CONFIGURATION from the shell, CI or compose.
-    assert "--dc=Testing" in pytest_ini["ini_options"]["addopts"]
+    # The command-line option outranks DJANGO_SETTINGS_MODULE from the shell, CI or compose.
+    assert pytest_ini["ini_options"]["addopts"] == "--ds=test_project.settings.testing"
 
 
 def test_dependabot_tracks_every_pin(baked):

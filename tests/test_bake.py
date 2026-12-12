@@ -28,7 +28,8 @@ def test_expected_files_are_generated(cookies):
     assert (project / "manage.py").is_file()
     assert (project / "pyproject.toml").is_file()
     # The inner package dir is renamed after the project slug.
-    assert (project / "test_project" / "settings.py").is_file()
+    assert (project / "test_project" / "settings" / "base.py").is_file()
+    assert not (project / "test_project" / "settings.py").exists()
     assert (project / "test_project" / "urls.py").is_file()
 
 

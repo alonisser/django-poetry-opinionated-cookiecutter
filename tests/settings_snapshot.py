@@ -38,7 +38,7 @@ DEVELOPMENT = {
     "WHITENOISE": False,
     "SECURE_SSL_REDIRECT": False,
     "SECURE_PROXY_SSL_HEADER": [],
-    "USER_TZ": None,
+    "USER_TZ": "Asia/Jerusalem",
     "MEDIA_ROOT": "<project>/media",
     "DB_ENGINE": "django.db.backends.postgresql",
     "DB_PORT": "5432",
