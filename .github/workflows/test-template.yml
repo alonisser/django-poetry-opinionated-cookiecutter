@@ -31,6 +31,21 @@ jobs:
       matrix:
         python: ["3.15"]
         django: ["6.1"]
+    # Postgres for the database tests; same image and credentials as docker-compose.yml.
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_DB: smoke
+          POSTGRES_USER: smoke
+          POSTGRES_PASSWORD: smoke
+        ports:
+          - "127.0.0.1:5434:5432"
+        options: >-
+          --health-cmd "pg_isready -U smoke -d smoke"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Check out repository code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,4 +64,5 @@ jobs:
       - name: Run template tests (bake + generated-app smoke check)
         env:
           SMOKE_DJANGO_VERSION: ${{ matrix.django }}
+          SMOKE_DATABASE_URL: postgresql://smoke:smoke@127.0.0.1:5434/smoke
         run: uv run pytest -v

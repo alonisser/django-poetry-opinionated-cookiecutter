@@ -1,0 +1,18 @@
+# Postgres for the template's own tests: `docker compose up -d db`, then
+# SMOKE_DATABASE_URL=postgresql://smoke:smoke@127.0.0.1:5434/smoke uv run pytest
+# Same image as the generated project's docker-compose.yml (a test keeps them equal);
+# port 5434 avoids a host Postgres (5432) and a generated project's compose (5433).
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: smoke
+      POSTGRES_USER: smoke
+      POSTGRES_PASSWORD: smoke
+    ports:
+      - "127.0.0.1:5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smoke -d smoke"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
