@@ -270,6 +270,8 @@ The project supports three deployment targets with different configurations:
 - `DJANGO_USER_TZ`: Timezone string (default: Asia/Jerusalem)
 - `DJANGO_MEDIA_ROOT`: Media files path
 - `DJANGO_CSP_REPORT_URI`: Where browsers send Content Security Policy violation reports
+- `DJANGO_SECURE_HSTS_SECONDS`: HSTS max-age for staging and production (default 0, off)
+- `DJANGO_SECURE_SSL_REDIRECT`: Redirect http to https in staging and production (default {% if cookiecutter.heroku_app_name|length %}true{% else %}false{% endif %}); the proxy must send `X-Forwarded-Proto`
 
 ### Python Version
 - `.python-version` pins the interpreter (uv, CI and Heroku read it); `requires-python` in pyproject.toml allows that minor series only
@@ -285,9 +287,8 @@ The project supports three deployment targets with different configurations:
 - Content Security Policy in report-only mode (`SECURE_CSP_REPORT_ONLY = {"default-src": [CSP.SELF]}`): browsers log violations without blocking. Set `DJANGO_CSP_REPORT_URI` to collect the reports, tighten the policy, then move it to `SECURE_CSP` to enforce. Swagger UI and ReDoc load assets from a CDN, so they report violations
 - CSRF protection enabled
 - Clickjacking protection enabled
-{%- if cookiecutter.heroku_app_name|length %}
-- SSL redirect enabled for Heroku deployment
-{%- endif %}
+- Secure-only session and CSRF cookies
+- HSTS and the http-to-https redirect are opt-in (`DJANGO_SECURE_HSTS_SECONDS`, `DJANGO_SECURE_SSL_REDIRECT`){% if cookiecutter.heroku_app_name|length %}; the redirect is on by default for Heroku{% endif %}. Their `check --deploy` warnings are silenced only while they are off, so `manage.py check --deploy` reports nothing
 
 ### Secret Management
 - Never commit secrets to version control
