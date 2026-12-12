@@ -1,5 +1,7 @@
+import json
 import os
 import sys
+from pathlib import Path
 
 import pytest
 from baked_project import BakedProject
@@ -7,6 +9,9 @@ from baked_project import BakedProject
 # The default cookiecutter context used by most tests. `project_name` is the only
 # required key (it is `null` in cookiecutter.json).
 DEFAULT_CONTEXT = {"project_name": "test_project"}
+TEMPLATE_DEFAULTS = json.loads((Path(__file__).resolve().parent.parent / "cookiecutter.json").read_text(encoding="utf-8"))
+# The template CI's Django matrix axis; local runs use the template default.
+SMOKE_DJANGO_VERSION = os.environ.get("SMOKE_DJANGO_VERSION") or TEMPLATE_DEFAULTS["django_version"]
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -45,11 +50,16 @@ def installed_project(request, cookies_session):
     # Bake against the running interpreter so the project's python constraint matches it.
     running_python = f"{sys.version_info.major}.{sys.version_info.minor}"
     result = cookies_session.bake(
-        extra_context={**SMOKE_VARIANTS[request.param], "python_version": running_python}
+        extra_context={
+            **SMOKE_VARIANTS[request.param],
+            "python_version": running_python,
+            "django_version": SMOKE_DJANGO_VERSION,
+        }
     )
     assert result.exit_code == 0, result.exception
     project = BakedProject(
-        path=result.project_path, slug=result.context["__project_slug"], variant=request.param
+        path=result.project_path, slug=result.context["__project_slug"], variant=request.param,
+        django_version=SMOKE_DJANGO_VERSION,
     )
     project.install(running_python)
     return project

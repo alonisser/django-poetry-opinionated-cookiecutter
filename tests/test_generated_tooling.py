@@ -3,7 +3,7 @@ import tomllib
 
 import pytest
 import yaml
-from conftest import DEFAULT_CONTEXT
+from conftest import DEFAULT_CONTEXT, TEMPLATE_DEFAULTS
 from workflow_rules import load_workflow
 
 UNSCANNED = {"uv.lock"}
@@ -80,3 +80,9 @@ def test_dependabot_tracks_every_pin(baked):
     config = yaml.safe_load((baked / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
     tracked = {(update["package-ecosystem"], update["directory"]) for update in config["updates"]}
     assert {("uv", "/"), ("github-actions", "/"), ("docker", "/ecs")} <= tracked
+
+
+def test_bake_locks_the_chosen_django(baked):
+    lock = tomllib.loads((baked / "uv.lock").read_text(encoding="utf-8"))
+    django = next(package for package in lock["package"] if package["name"] == "django")
+    assert django["version"].startswith(f"{TEMPLATE_DEFAULTS['django_version']}."), django["version"]

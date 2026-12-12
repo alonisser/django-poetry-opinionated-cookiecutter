@@ -40,6 +40,7 @@ class BakedProject:
     path: Path
     slug: str
     variant: str
+    django_version: str
 
     def settings_env(self, environment: str | None) -> dict[str, str]:
         """Variables selecting `environment`; None relies on the project's own defaults."""
