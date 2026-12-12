@@ -1,4 +1,5 @@
 """The template's own test tooling is uv-managed and installs from a lockfile."""
+import re
 import subprocess
 import tomllib
 from pathlib import Path
@@ -54,3 +55,23 @@ def test_template_ci_runs_only_through_uv():
     assert not any("pip install" in command for command in commands)
     assert any("uv sync --locked" in command for command in commands)
     assert any("uv run pytest" in command for command in commands)
+
+
+def test_test_database_is_the_same_everywhere():
+    """Root compose (local), template CI and the generated compose share one Postgres."""
+    root_db = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))["services"]["db"]
+    generated = REPO_ROOT / "{{cookiecutter.project_name}}" / "docker-compose.yml"
+    generated_image = re.search(r"^\s+image: (postgres:\S+)$", generated.read_text(encoding="utf-8"), re.MULTILINE)[1]
+    job = yaml.safe_load(TEMPLATE_CI.read_text(encoding="utf-8"))["jobs"]["test"]
+    ci_db = job["services"]["db"]
+    assert root_db["image"] == ci_db["image"] == generated_image
+    assert root_db["environment"] == ci_db["env"]
+    assert root_db["ports"] == ci_db["ports"]
+    credentials = root_db["environment"]
+    host_port = root_db["ports"][0].rsplit(":", 2)
+    expected_url = (
+        f"postgresql://{credentials['POSTGRES_USER']}:{credentials['POSTGRES_PASSWORD']}"
+        f"@{host_port[0]}:{host_port[1]}/{credentials['POSTGRES_DB']}"
+    )
+    run_tests = next(step for step in job["steps"] if "uv run pytest" in step.get("run", ""))
+    assert run_tests["env"]["SMOKE_DATABASE_URL"] == expected_url
