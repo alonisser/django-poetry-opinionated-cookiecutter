@@ -34,7 +34,9 @@ def test_generated_app_passes_django_check(cookies):
     # Run poetry against that same interpreter, and keep the virtualenv inside
     # the baked project so it is cleaned up with it.
     python_bin = os.environ.get("SMOKE_PYTHON", sys.executable)
-    env = {**os.environ, "POETRY_VIRTUALENVS_IN_PROJECT": "1"}
+    # `uv run` exports VIRTUAL_ENV, which Poetry would otherwise install into.
+    env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
+    env["POETRY_VIRTUALENVS_IN_PROJECT"] = "1"
 
     def run(*args):
         return subprocess.run(
@@ -46,6 +48,10 @@ def test_generated_app_passes_django_check(cookies):
 
     install = run("poetry", "install", "--no-interaction")
     assert install.returncode == 0, install.stdout + install.stderr
+
+    # The baked project must get its own venv, never the venv running these tests.
+    env_path = run("poetry", "env", "info", "--path")
+    assert env_path.stdout.strip() == str(project / ".venv"), env_path.stdout + env_path.stderr
 
     # `check` validates apps, settings, URLs, etc. without touching the database.
     check = run("poetry", "run", "python", "manage.py", "check")
