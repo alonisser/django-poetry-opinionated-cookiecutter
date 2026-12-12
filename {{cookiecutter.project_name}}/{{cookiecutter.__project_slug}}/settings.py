@@ -63,13 +63,29 @@ CSRF_TRUSTED_ORIGINS = env_list(
     "DJANGO_CSRF_TRUSTED_ORIGINS",
     default=[] if IS_DEPLOYED else ["https://*.127.0.0.1"],
 )
-{%- if cookiecutter.heroku_app_name | length %}
 
 if IS_DEPLOYED:
-    # Heroku terminates TLS at its router: trust its header and redirect http to https.
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_SSL_REDIRECT = True
-{%- endif %}
+    # Deployments serve HTTPS (TLS ends at the load balancer or router in front).
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Opt-in: browsers then refuse plain http to this host for this many seconds.
+    SECURE_HSTS_SECONDS = env.int("DJANGO_SECURE_HSTS_SECONDS", default=0)
+    # Redirect http to https; the proxy in front must send X-Forwarded-Proto.
+    SECURE_SSL_REDIRECT = env.bool(
+        "DJANGO_SECURE_SSL_REDIRECT",
+        default={% if cookiecutter.heroku_app_name | length %}True{% else %}False{% endif %},
+    )
+    if SECURE_SSL_REDIRECT:
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # check --deploy flags whichever of the two opt-ins is still off.
+    SILENCED_SYSTEM_CHECKS = [
+        check
+        for check, enabled in (
+            ("security.W004", SECURE_HSTS_SECONDS),
+            ("security.W008", SECURE_SSL_REDIRECT),
+        )
+        if not enabled
+    ]
 
 # Report-only: browsers log violations instead of blocking. Collect them at
 # DJANGO_CSP_REPORT_URI, tighten the policy, then move it to SECURE_CSP to enforce.
