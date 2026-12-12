@@ -76,7 +76,7 @@ service = ServiceLocator.get_service("my_service")
 - **Python {{cookiecutter.python_version}}**: pinned in `.python-version`
 
 ### REST API Stack
-- **Django REST Framework 3.18+**: API framework. Its views are exempt from `LoginRequiredMiddleware` and authenticate with JWT instead
+- **Django REST Framework**: API framework. Its views are exempt from `LoginRequiredMiddleware` and authenticate with JWT instead
 - **drf-spectacular**: OpenAPI 3.0 schema generation (Swagger/ReDoc)
 - **djangorestframework-simplejwt**: JWT authentication with 30-day access tokens
 - **drf-nested-routers**: Nested resource routing
@@ -269,6 +269,7 @@ The project supports three deployment targets with different configurations:
 - `DJANGO_CSRF_TRUSTED_ORIGINS`: Comma-separated origins
 - `DJANGO_USER_TZ`: Timezone string (default: Asia/Jerusalem)
 - `DJANGO_MEDIA_ROOT`: Media files path
+- `DJANGO_CSP_REPORT_URI`: Where browsers send Content Security Policy violation reports
 
 ### Python Version
 - `.python-version` pins the interpreter (uv, CI and Heroku read it); `requires-python` in pyproject.toml allows that minor series only
@@ -279,8 +280,9 @@ The project supports three deployment targets with different configurations:
 ### Production Security Settings
 - `DEBUG = False` in Staging/Production
 - `CORS_ALLOW_ALL_ORIGINS = False` (must explicitly set allowed origins)
-- LoginRequiredMiddleware enabled: non-API views need a session login unless decorated with `login_not_required`; DRF API views use JWT
-- Content Security Policy in report-only mode (`SECURE_CSP_REPORT_ONLY = {"default-src": [CSP.SELF]}`): browsers log violations without blocking. Add a `report-uri`, tighten it, then move it to `SECURE_CSP` to enforce. Swagger UI and ReDoc load assets from a CDN, so they report violations
+- LoginRequiredMiddleware enabled: non-API views need a session login unless decorated with `login_not_required`
+- DRF API views are exempt from that middleware (DRF opts every APIView out), so `DEFAULT_PERMISSION_CLASSES` (`IsAuthenticated`, via JWT) is their only guard: a view with `permission_classes = [AllowAny]` is fully public
+- Content Security Policy in report-only mode (`SECURE_CSP_REPORT_ONLY = {"default-src": [CSP.SELF]}`): browsers log violations without blocking. Set `DJANGO_CSP_REPORT_URI` to collect the reports, tighten the policy, then move it to `SECURE_CSP` to enforce. Swagger UI and ReDoc load assets from a CDN, so they report violations
 - CSRF protection enabled
 - Clickjacking protection enabled
 {%- if cookiecutter.heroku_app_name|length %}

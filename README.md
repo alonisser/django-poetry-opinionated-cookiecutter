@@ -4,7 +4,8 @@
 
 ## Opinionated means:
 
-* Python 3.15 and Django 6.1 by default (the `python_version` and `django_version` options)
+* Recent Python and Django: the `python_version` and `django_version` options (MAJOR.MINOR) default to
+  the versions in `cookiecutter.json`
 
 * Using [uv](https://docs.astral.sh/uv/) to manage Python, dependencies, lint and format (ruff)
 
@@ -78,7 +79,9 @@ cookiecutter and verifies a generated project is sane. There are two tiers:
 
 CI runs the suite for every entry of a Python × Django matrix in
 `.github/workflows/test-template.yml`. To test another version, add it to the
-matrix; locally, run under that Python and set `SMOKE_DJANGO_VERSION` (e.g. `6.2`).
+matrix; locally, run under that Python and set `SMOKE_DJANGO_VERSION`. A Django
+series with only pre-releases out also needs `UV_PRERELEASE=allow`, because
+`Django==X.Y.*` matches final releases only.
 
 The test tooling is managed with [uv](https://docs.astral.sh/uv/). The Python
 version comes from `.python-version` and the dependencies from `uv.lock`:

@@ -14,7 +14,7 @@ This is an opinionated Django REST API project using uv for Python, dependency m
 
 ## Key Technologies
 
-- **Backend**: Django {{cookiecutter.django_version}}, Django REST Framework 3.18+
+- **Backend**: Django {{cookiecutter.django_version}}, Django REST Framework
 - **Database**: PostgreSQL (via psycopg 3.3+)
 - **Package Management**: uv (`pyproject.toml` + `uv.lock`)
 - **Configuration**: django-environ (one `settings.py`, environment selected by `DJANGO_ENV`)
