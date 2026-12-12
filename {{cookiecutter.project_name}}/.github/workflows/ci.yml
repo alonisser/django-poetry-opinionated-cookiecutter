@@ -1,17 +1,24 @@
 name: CI pipeline
-on: [push, pull_request] #Which triggers there are available?
+# Branch pushes (including dependabot/**) are covered by the pull_request trigger,
+# so push only runs on the deploy branches.
+on:
+  push:
+    branches: [master, main, prod]
+  pull_request:
 
+{% raw %}concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Cancel superseded PR runs only. A running deploy is never cut off; GitHub may still
+  # drop an older *queued* run on the same branch in favour of the newest commit.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+{% endraw %}
 permissions:
-  security-events: write
   contents: read
-  pull-requests: read
 
 jobs:
   test-job:
     runs-on: ubuntu-latest
-    if: | # I don't want to run on dependebot pushes, just pr, but for the rest all, including all prs
-      (github.event_name == 'push' && github.actor != 'dependabot[bot]') ||
-      (github.event_name == 'pull_request')
+    timeout-minutes: 15
     strategy:
       max-parallel: 4
       matrix:
@@ -39,7 +46,9 @@ jobs:
       - run: echo "Starting build"
       - run: apt update && apt install -y gcc libpq-dev libz-dev
       - name: Check out repository code
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install Poetry
         run: |
             curl -fsS -o get-poetry.py https://install.python-poetry.org
@@ -60,13 +69,16 @@ jobs:
     if: contains(fromJson('["refs/heads/master", "refs/heads/main"]'), github.ref)
     needs: [ test-job ]
     runs-on: ubuntu-22.04
+    timeout-minutes: 15
     steps:
       - name: Install Heroku CLI
         run: curl https://cli-assets.heroku.com/install.sh | sh
       - name: Check out repository code
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Deploying to heroku
-        uses: akhileshns/heroku-deploy@v3.14.15
+        uses: akhileshns/heroku-deploy@1b080913896a5d6d44a18e9e208f8eb1fee9b0f7 # v3.15.15
         with:
           heroku_email: "YOUR_HEROKU_EMAIL_HERE"
           # https://help.heroku.com/PBGP6IDE/how-should-i-generate-an-api-key-that-allows-me-to-use-the-heroku-platform-api
@@ -81,21 +93,26 @@ jobs:
 {%- if (cookiecutter.is_aws_app == 'y' or cookiecutter.is_aws_app == 'true' or cookiecutter.is_aws_app) %}
 
 
-# Uncomment if you're on aws with code pipeline
-#  deploy:
+# Uncomment if you're on aws with code pipeline. Authentication uses GitHub OIDC, so no long-lived AWS keys are stored in the repo.
+#  deploy-aws:
 #    if: contains(fromJson('["refs/heads/prod"]'), github.ref)
 #    needs: [ test-job ]
-#    runs-on: ubuntu-22.04
+#    runs-on: ubuntu-latest
+#    timeout-minutes: 10
+#    permissions:
+#      contents: read
+#      id-token: write
 #    steps:
-#      - name: Trigger AWS CodePipeline
-#        uses: zulhfreelancer/aws-codepipeline-action@v1.0.7
+#      - name: Configure AWS credentials
+#        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
 #        with:
 #          aws-region: "eu-west-1"
-{% raw -%}
-#          aws-access-key: ${{ secrets.AWS_ACCESS_KEY_ID }} # Note you need those secrets configured for a user with a role to trigger codepipeline start
-#          aws-secret-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-{% endraw %}
-#          pipeline-name: "YOUR_PIPELINE_NAME"
+#          role-to-assume: "YOUR_DEPLOY_ROLE_ARN" # IAM role allowed to call codepipeline:StartPipelineExecution
+#          role-session-name: "github-deploy"
+#          # The role trust policy MUST pin token.actions.githubusercontent.com:sub to
+#          # "repo:YOUR_ORG/YOUR_REPO:ref:refs/heads/prod"; checking only `aud` lets any repo assume it.
+#      - name: Trigger AWS CodePipeline
+#        run: aws codepipeline start-pipeline-execution --name "YOUR_PIPELINE_NAME"
   {%- else -%}
 #  deploy:
 #    if: contains(fromJson('["refs/heads/prod"]'), github.ref)

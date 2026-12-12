@@ -4,8 +4,16 @@ updates:
     directory: "/{{cookiecutter.project_name}}"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     ignore:
       - dependency-name: "boto3"
         update-types: [ "version-update:semver-patch" ]
       - dependency-name: "ruff"
         update-types: [ "version-update:semver-patch" ]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7

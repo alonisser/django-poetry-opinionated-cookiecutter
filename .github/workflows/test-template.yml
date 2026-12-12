@@ -1,22 +1,39 @@
 name: Test cookiecutter template
 
-# Only run on pull requests, not on every push.
+# Branch pushes (including dependabot/**) are covered by the pull_request trigger,
+# so push only runs on the default branches. Only root-level docs skip the tests:
+# Markdown inside the template is rendered output and can break the bake.
 on:
+  push:
+    branches: [master, main]
+    paths-ignore: ["*.md", "ai_plans/**"]
   pull_request:
+    paths-ignore: ["*.md", "ai_plans/**"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Cancel superseded PR runs only; a running default-branch run always finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       max-parallel: 4
       matrix:
         python-version: [ "3.14" ]
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
 

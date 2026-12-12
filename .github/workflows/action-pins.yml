@@ -1,0 +1,23 @@
+name: Action pins for the generated project
+
+# Single source of truth for actions that only the generated project's (Jinja) workflow uses.
+# Dependabot cannot read the Jinja template, but it bumps the pins here; tests/test_workflows.py
+# then fails until the template uses the same SHA. Nothing runs: the job is manual and skipped.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  pins:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - uses: akhileshns/heroku-deploy@1b080913896a5d6d44a18e9e208f8eb1fee9b0f7 # v3.15.15
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
