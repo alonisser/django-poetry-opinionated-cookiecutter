@@ -2,11 +2,11 @@
 
 They pin today's behaviour before the settings library is replaced, so the swap
 must keep each environment selecting the same settings, serving, and importing
-its entry points. Known bugs are xfailed on their exact symptom only.
+its entry points.
 """
 import pytest
 from baked_project import DEPLOYED_ENVIRONMENT, ENVIRONMENTS
-from settings_snapshot import EXPECTED, SNAPSHOT_CODE
+from settings_snapshot import EXPECTED, OVERRIDDEN, OVERRIDES, SNAPSHOT_CODE
 
 pytestmark = pytest.mark.smoke
 
@@ -30,13 +30,10 @@ print(json.dumps({
 """ % UNLISTED_HOST
 
 
-class KnownBug(Exception):
-    """Raised only on a known bug's exact symptom, so any other failure still fails."""
-
-
-def snapshot(project, environment):
-    values = project.shell_json(SNAPSHOT_CODE, environment=environment)
+def snapshot(project, environment, extra_env=None):
+    values = project.shell_json(SNAPSHOT_CODE, environment=environment, extra_env=extra_env)
     values["MEDIA_ROOT"] = values["MEDIA_ROOT"].replace(str(project.path), "<project>")
+    values["DB_NAME"] = values["DB_NAME"].replace(project.slug, "<slug>")
     return values
 
 
@@ -53,6 +50,20 @@ def test_environment_resolves_its_settings(installed_project, environment):
     assert {key: values[key] for key in expected} == expected
 
 
+@pytest.mark.parametrize("environment", ENVIRONMENTS)
+def test_environment_reads_every_variable(installed_project, environment):
+    values = snapshot(installed_project, environment, extra_env=OVERRIDES)
+    assert {key: values[key] for key in OVERRIDDEN} == OVERRIDDEN
+
+
+def test_unknown_configuration_fails_clearly(installed_project):
+    result = installed_project.run(
+        "python", "manage.py", "check", extra_env={"DJANGO_ENV": "Prod"}
+    )
+    assert result.returncode != 0
+    assert "DJANGO_ENV must be one of" in result.stderr, result.stderr
+
+
 def test_project_defaults_to_development(installed_project):
     assert snapshot(installed_project, None) == snapshot(installed_project, "Development")
 
@@ -63,12 +74,9 @@ def test_deployed_secret_key_comes_from_the_environment(installed_project, envir
     assert values["SECRET_KEY"] == DEPLOYED_ENVIRONMENT["DJANGO_SECRET_KEY"]
 
 
-@pytest.mark.xfail(strict=True, raises=KnownBug, reason="S3_STORAGE is read as DJANGO_S3_STORAGE")
 @pytest.mark.parametrize("environment", ["Staging", "Production"])
 def test_deployed_bucket_comes_from_s3_storage(installed_project, environment):
     bucket = snapshot(installed_project, environment)["AWS_STORAGE_BUCKET_NAME"]
-    if bucket is None:
-        raise KnownBug("AWS_STORAGE_BUCKET_NAME is unset")
     assert bucket == DEPLOYED_ENVIRONMENT["S3_STORAGE"]
 
 
@@ -89,14 +97,26 @@ def test_wsgi_application_imports(installed_project, environment):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-ASGI_BUG = "settings importer wasn't correctly installed"
-
-
-@pytest.mark.xfail(strict=True, raises=KnownBug, reason="asgi.py never installs the configurations importer")
 @pytest.mark.parametrize("environment", ENVIRONMENTS)
 def test_asgi_application_imports(installed_project, environment):
     code = f"from {installed_project.slug}.asgi import application"
     result = installed_project.run("python", "-c", code, environment=environment)
-    if ASGI_BUG in result.stderr:
-        raise KnownBug(ASGI_BUG)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("entry_point", ["wsgi", "asgi"])
+def test_servers_refuse_to_start_without_an_environment(installed_project, entry_point):
+    code = f"from {installed_project.slug}.{entry_point} import application"
+    result = installed_project.run("python", "-c", code, environment=None)
+    assert result.returncode != 0
+    assert "DJANGO_ENV" in result.stderr, result.stderr
+
+
+@pytest.mark.parametrize("variable", ["DJANGO_SECRET_KEY", "DATABASE_URL"])
+@pytest.mark.parametrize("environment", ["Staging", "Production"])
+def test_deployed_environment_requires(installed_project, environment, variable):
+    env = installed_project.settings_env(environment)
+    del env[variable]
+    result = installed_project.run("python", "manage.py", "check", environment=None, extra_env=env)
+    assert result.returncode != 0
+    assert variable in result.stderr, result.stderr

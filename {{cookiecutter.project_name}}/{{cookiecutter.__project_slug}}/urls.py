@@ -53,9 +53,7 @@ urlpatterns = [
     ),
 ]
 
-configuration_name = settings.CONFIGURATION.split(".")[-1]
-
-if configuration_name == "Development":
+if settings.ENABLE_API_DOCS:
     urlpatterns.extend(
         [
             path(

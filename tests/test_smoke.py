@@ -27,5 +27,6 @@ def test_generated_project_ships_passing_tests(installed_project):
     result = installed_project.run("pytest", environment="Development")
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
-    assert re.search(r"configuration: Testing \(from option\)", output), output
+    # The generated test_locator checks that the run resolved the Testing configuration.
+    assert re.search(rf"settings: {installed_project.slug}\.settings \(from option\)", output), output
     assert re.search(r"\b[1-9]\d* passed", output), output

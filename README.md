@@ -6,8 +6,8 @@
 
 * Using [uv](https://docs.astral.sh/uv/) to manage Python, dependencies, lint and format (ruff)
 
-* Using [django-configurations](https://github.com/jazzband/django-configurations) to setup a class based, different
-  environments in settings, most configurations defined with environment variables
+* Using [django-environ](https://github.com/joke2k/django-environ) in a single settings file, with the
+  environment selected by `DJANGO_ENV`, most configurations defined with environment variables
 
 * Postgresql as a default db
 

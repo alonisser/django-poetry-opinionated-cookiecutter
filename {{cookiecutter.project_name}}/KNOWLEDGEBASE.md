@@ -8,28 +8,28 @@ This is an opinionated Django REST API project built with best practices and mod
 
 ## Architecture Decisions
 
-### Configuration Management: django-configurations
+### Configuration Management: django-environ
 
-**Decision**: Use django-configurations with class-based settings instead of traditional settings files.
+**Decision**: One `settings.py`. `DJANGO_ENV` selects the environment, and deployment values are read from environment variables with django-environ.
 
-**Rationale**: Provides clean environment-based configuration with proper type handling through `Value` classes.
+**Rationale**: Plain Django settings (no custom importer), typed environment parsing, one explicit variable name per value, and every per-environment difference visible in one file.
 
 **Implementation Pattern**:
 ```python
-class Base(Configuration):
-    SECRET_KEY = values.Value("default")
-    DATABASES = values.DatabaseURLValue("postgresql://...")
-    ALLOWED_HOSTS = values.ListValue([])
+env = environ.Env()
+ENVIRONMENT_NAME = env.str("DJANGO_ENV")  # required: no silent fallback
+IS_DEPLOYED = ENVIRONMENT_NAME in ("Staging", "Production")
+DEBUG = not IS_DEPLOYED
+# Required when deployed; local environments fall back to a throwaway key.
+SECRET_KEY = env.str("DJANGO_SECRET_KEY", default=local_default("..."))
 ```
 
-**Environment Classes**:
-- `Base`: Shared configuration across all environments
-- `Development`: Local development (file storage, CORS open, browsable API)
-- `Testing`: Test configuration (in-memory storage, MD5 password hasher, port 5433)
-- `Staging`: Pre-production (S3 storage, JSON-only API, throttling enabled)
-- `Production`: Production (S3 storage, JSON-only API, throttling enabled, SSL redirect for Heroku)
+**Environments** (`DJANGO_ENV`, required; a missing or unknown value fails at startup, and only `manage.py` falls back to Development for local commands):
+- `Development`: Local development (file storage, CORS open, browsable API, API docs)
+- `Testing`: Test configuration (in-memory storage, MD5 password hasher, port 5433). pytest always uses it
+- `Staging`, `Production`: Deployed (S3 storage, JSON-only API, one trusted proxy, DEBUG off). `DJANGO_SECRET_KEY` and `DATABASE_URL` are required
 
-**Key Pattern**: All configuration should be defined in settings.py using `Value` classes, not scattered throughout the codebase.
+**Key Pattern**: All configuration lives in `settings.py`; code reads `django.conf.settings`, never `os.environ`. Comma-separated variables go through `env_list`, which strips spaces around items.
 
 ### Service Locator Pattern
 
@@ -65,7 +65,7 @@ service = ServiceLocator.get_service("my_service")
 
 **Implementation**: `TimezoneMiddleware` in `middleware.py`
 
-**Default Timezone**: Asia/Jerusalem (can be overridden via `USER_TZ` environment variable)
+**Default Timezone**: Asia/Jerusalem (override with the `DJANGO_USER_TZ` environment variable, read once into `settings.USER_TZ`)
 
 **Why Custom**: Allows runtime timezone configuration per deployment without code changes.
 
@@ -257,17 +257,16 @@ The project supports three deployment targets with different configurations:
 ### Environment Variables
 
 **Required**:
-- `DJANGO_SETTINGS_MODULE`: Path to settings module (e.g., `myproject.settings`)
-- `DJANGO_CONFIGURATION`: Development/Testing/Staging/Production
-- `DATABASE_URL`: PostgreSQL connection string
-- `SECRET_KEY`: Django secret key
+- `DJANGO_ENV`: Development/Testing/Staging/Production (`manage.py` alone defaults to Development)
+- `DATABASE_URL`: PostgreSQL connection string (staging and production; local environments default to the compose database)
+- `DJANGO_SECRET_KEY`: Django secret key (staging and production)
+- `S3_STORAGE`: S3 bucket name (staging and production)
 
 **Optional**:
 - `DJANGO_ALLOWED_HOSTS`: Comma-separated list
 - `DJANGO_CORS_ALLOWED_ORIGINS`: Comma-separated origins
 - `DJANGO_CSRF_TRUSTED_ORIGINS`: Comma-separated origins
-- `USER_TZ`: Timezone string (default: Asia/Jerusalem)
-- `S3_STORAGE`: S3 bucket name (Staging/Production)
+- `DJANGO_USER_TZ`: Timezone string (default: Asia/Jerusalem)
 - `DJANGO_MEDIA_ROOT`: Media files path
 
 ### Python Version
@@ -289,7 +288,7 @@ The project supports three deployment targets with different configurations:
 
 ### Secret Management
 - Never commit secrets to version control
-- Use environment variables via django-configurations `Value` classes
+- Read secrets from environment variables with the `env` reader in `settings.py`
 - Document all required secrets in README.md
 
 ### Admin Security
@@ -307,7 +306,7 @@ The project supports three deployment targets with different configurations:
 
 ### Storage Backend Confusion
 Storage is environment-dependent:
-- Check `DJANGO_CONFIGURATION` to know which storage backend is active
+- Check `DJANGO_ENV` to know which storage backend is active
 - Testing uses InMemoryStorage (files won't persist)
 - Development uses FileSystemStorage (media in `data/media/`)
 - Staging/Production use S3Storage (requires S3_STORAGE env var)
@@ -338,7 +337,7 @@ This project includes django-import-export:
 4. Create tests in app's tests directory
 
 ### When Changing Configuration
-1. Update settings.py with `Value` class
+1. Read the value in settings.py with the `env` reader (`env.str`, `env_list`, `env.db`, ...)
 2. Document in README.md
 3. Update docker-compose.yml environment section
 4. Add to example .env documentation

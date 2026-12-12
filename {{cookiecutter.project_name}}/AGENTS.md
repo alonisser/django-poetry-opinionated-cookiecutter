@@ -7,7 +7,7 @@ This is an opinionated Django REST API project using uv for Python, dependency m
 - uv for Python, dependency management and tooling
 - Django 6+ with Django REST Framework
 - PostgreSQL as the default database
-- django-configurations for environment-based settings
+- django-environ settings, environment selected by `DJANGO_ENV`
 - AWS deployment support (ECS, S3) and Heroku deployment option
 - Docker Compose for local development
 - GitHub Actions CI/CD workflow
@@ -17,7 +17,7 @@ This is an opinionated Django REST API project using uv for Python, dependency m
 - **Backend**: Django 6+, Django REST Framework 3.16+
 - **Database**: PostgreSQL (via psycopg 3.3+)
 - **Package Management**: uv (`pyproject.toml` + `uv.lock`)
-- **Configuration**: django-configurations 2.5+
+- **Configuration**: django-environ (one `settings.py`, environment selected by `DJANGO_ENV`)
 - **API Documentation**: drf-spectacular (OpenAPI/Swagger)
 - **Authentication**: djangorestframework-simplejwt
 - **Storage**: django-storages with boto3 for S3
@@ -40,8 +40,10 @@ Keep plans brief and actionable.
 ## Configuration & Settings
 
 ### General Principles
-- All configuration belongs in settings.py - don't spray them throughout the code
-- Use django-configurations specific syntax with `Value` classes when adding configuration
+- All configuration belongs in settings.py - don't spray it throughout the code
+- Per-environment differences key off `ENVIRONMENT_NAME`, `IS_TESTING` or `IS_DEPLOYED` in settings.py
+- Read deployment-specific values with the `env` reader (`env.str`, `env.db`, ...; `env_list` for comma-separated lists), always with an explicit variable name
+- Code reads settings through `django.conf.settings`, never through `os.environ`
 - Never commit secrets to version control
 - Use appropriate secret management services
 - Document secret requirements
