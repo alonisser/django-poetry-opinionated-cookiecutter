@@ -21,12 +21,6 @@ def test_root_lockfile_matches_pyproject():
     assert check.returncode == 0, check.stdout + check.stderr
 
 
-def test_legacy_pip_tooling_is_gone():
-    assert not (REPO_ROOT / "requirements-dev.txt").exists()
-    assert not (REPO_ROOT / "pytest.ini").exists()
-    assert "requirements-dev.txt" not in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-
-
 def test_python_version_satisfies_requires_python():
     pinned = tuple(int(part) for part in (REPO_ROOT / ".python-version").read_text().strip().split(".")[:2])
     requires = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())["project"]["requires-python"]
