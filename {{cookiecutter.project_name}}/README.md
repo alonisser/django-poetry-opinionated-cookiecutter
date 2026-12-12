@@ -4,7 +4,7 @@
 
 Django + drf + django-filter
 DB in postgresql
-django-environ settings, one module per environment
+django-environ settings, environment selected by `DJANGO_ENV`
 Common practice middlewares (timezones, querycount)
 
 ## setup
@@ -92,15 +92,16 @@ uv lock --upgrade         # refresh uv.lock to the newest allowed versions
 ```
 ## Production
 
-Ready to run as container (see dockerfile). The environment is selected with the DJANGO_SETTINGS_MODULE env variable:
-`{{cookiecutter.__project_slug}}.settings.<development|testing|staging|production>` (development when unset).
-Deployed environments also read `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL` and `S3_STORAGE`.
+Ready to run as container (see dockerfile). The environment is selected with the DJANGO_ENV env variable:
+`Development`, `Testing`, `Staging` or `Production`. Servers refuse to start without it; only `manage.py`
+falls back to Development, for local commands. Staging and Production also require `DJANGO_SECRET_KEY` and
+`DATABASE_URL`, and read `DJANGO_ALLOWED_HOSTS` and `S3_STORAGE`.
 {%- if cookiecutter.heroku_app_name|length %}
 
 On Heroku, set them as config vars, for example:
 
 ```bash
-heroku config:set -a {{cookiecutter.heroku_app_name}} DJANGO_SETTINGS_MODULE={{cookiecutter.__project_slug}}.settings.production
+heroku config:set -a {{cookiecutter.heroku_app_name}} DJANGO_ENV=Production
 ```
 
 The buildpack installs from `uv.lock` and takes the Python version from `.python-version`.
