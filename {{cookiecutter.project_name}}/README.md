@@ -4,7 +4,7 @@
 
 Django + drf + django-filter
 DB in postgresql
-Django configurations for settings file
+django-environ settings, one module per environment
 Common practice middlewares (timezones, querycount)
 
 ## setup
@@ -92,8 +92,19 @@ uv lock --upgrade         # refresh uv.lock to the newest allowed versions
 ```
 ## Production
 
-Ready to run as container (see dockerfile). Environment is determined by DJANGO_CONFIGURATION env variable
-which maps to class in settings.py. Note that in non local dev environments DEBUG=False so django won't magically serve statics
+Ready to run as container (see dockerfile). The environment is selected with the DJANGO_SETTINGS_MODULE env variable:
+`{{cookiecutter.__project_slug}}.settings.<development|testing|staging|production>` (development when unset).
+Deployed environments also read `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL` and `S3_STORAGE`.
+{%- if cookiecutter.heroku_app_name|length %}
+
+On Heroku, set them as config vars, for example:
+
+```bash
+heroku config:set -a {{cookiecutter.heroku_app_name}} DJANGO_SETTINGS_MODULE={{cookiecutter.__project_slug}}.settings.production
+```
+
+The buildpack installs from `uv.lock` and takes the Python version from `.python-version`.
+{%- endif %} Note that in non local dev environments DEBUG=False so django won't magically serve statics
 You can use Nginx for that (before the django service, see, the [nginx.conf](./ecs/nginx.conf) for a reference)
 or install [whitenoise](https://whitenoise.evans.io/) and add it as a middleware. This is a common pattern for PAAS deployments
 

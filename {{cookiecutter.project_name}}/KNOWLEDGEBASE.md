@@ -8,28 +8,29 @@ This is an opinionated Django REST API project built with best practices and mod
 
 ## Architecture Decisions
 
-### Configuration Management: django-configurations
+### Configuration Management: django-environ
 
-**Decision**: Use django-configurations with class-based settings instead of traditional settings files.
+**Decision**: A `settings/` package with one module per environment, reading deployment values from environment variables with django-environ.
 
-**Rationale**: Provides clean environment-based configuration with proper type handling through `Value` classes.
+**Rationale**: Plain Django settings modules (no custom importer), typed environment parsing, and one explicit variable name per value.
 
 **Implementation Pattern**:
 ```python
-class Base(Configuration):
-    SECRET_KEY = values.Value("default")
-    DATABASES = values.DatabaseURLValue("postgresql://...")
-    ALLOWED_HOSTS = values.ListValue([])
+# settings/base.py
+env = environ.Env()
+SECRET_KEY = env.str("DJANGO_SECRET_KEY", default="...")
+DATABASES = {"default": env.db("DATABASE_URL", default="postgresql://...")}
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 ```
 
-**Environment Classes**:
-- `Base`: Shared configuration across all environments
-- `Development`: Local development (file storage, CORS open, browsable API)
-- `Testing`: Test configuration (in-memory storage, MD5 password hasher, port 5433)
-- `Staging`: Pre-production (S3 storage, JSON-only API, throttling enabled)
-- `Production`: Production (S3 storage, JSON-only API, throttling enabled, SSL redirect for Heroku)
+**Environment modules** (select with `DJANGO_SETTINGS_MODULE=<project>.settings.<module>`):
+- `base`: Shared configuration across all environments (not selectable on its own)
+- `development`: Local development (file storage, CORS open, browsable API, API docs). The default
+- `testing`: Test configuration (in-memory storage, MD5 password hasher, port 5433)
+- `deployed`: Shared by staging and production (S3 storage, JSON-only API, one trusted proxy)
+- `staging`, `production`: Name the environment on top of `deployed`
 
-**Key Pattern**: All configuration should be defined in settings.py using `Value` classes, not scattered throughout the codebase.
+**Key Pattern**: All configuration lives in the `settings/` package; code reads `django.conf.settings`, never `os.environ`.
 
 ### Service Locator Pattern
 
@@ -65,7 +66,7 @@ service = ServiceLocator.get_service("my_service")
 
 **Implementation**: `TimezoneMiddleware` in `middleware.py`
 
-**Default Timezone**: Asia/Jerusalem (can be overridden via `USER_TZ` environment variable)
+**Default Timezone**: Asia/Jerusalem (override with the `DJANGO_USER_TZ` environment variable, read once into `settings.USER_TZ`)
 
 **Why Custom**: Allows runtime timezone configuration per deployment without code changes.
 
@@ -257,16 +258,16 @@ The project supports three deployment targets with different configurations:
 ### Environment Variables
 
 **Required**:
-- `DJANGO_SETTINGS_MODULE`: Path to settings module (e.g., `myproject.settings`)
-- `DJANGO_CONFIGURATION`: Development/Testing/Staging/Production
+- `DJANGO_SETTINGS_MODULE`: Settings module per environment (e.g., `myproject.settings.production`)
 - `DATABASE_URL`: PostgreSQL connection string
-- `SECRET_KEY`: Django secret key
+- `DJANGO_SECRET_KEY`: Django secret key
+- `S3_STORAGE`: S3 bucket name (staging and production)
 
 **Optional**:
 - `DJANGO_ALLOWED_HOSTS`: Comma-separated list
 - `DJANGO_CORS_ALLOWED_ORIGINS`: Comma-separated origins
 - `DJANGO_CSRF_TRUSTED_ORIGINS`: Comma-separated origins
-- `USER_TZ`: Timezone string (default: Asia/Jerusalem)
+- `DJANGO_USER_TZ`: Timezone string (default: Asia/Jerusalem)
 - `S3_STORAGE`: S3 bucket name (Staging/Production)
 - `DJANGO_MEDIA_ROOT`: Media files path
 
@@ -289,7 +290,7 @@ The project supports three deployment targets with different configurations:
 
 ### Secret Management
 - Never commit secrets to version control
-- Use environment variables via django-configurations `Value` classes
+- Read secrets from environment variables with the `env` reader in `settings/base.py`
 - Document all required secrets in README.md
 
 ### Admin Security
@@ -307,7 +308,7 @@ The project supports three deployment targets with different configurations:
 
 ### Storage Backend Confusion
 Storage is environment-dependent:
-- Check `DJANGO_CONFIGURATION` to know which storage backend is active
+- Check `DJANGO_SETTINGS_MODULE` to know which storage backend is active
 - Testing uses InMemoryStorage (files won't persist)
 - Development uses FileSystemStorage (media in `data/media/`)
 - Staging/Production use S3Storage (requires S3_STORAGE env var)
