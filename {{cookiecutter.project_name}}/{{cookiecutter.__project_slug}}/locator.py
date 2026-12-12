@@ -1,5 +1,3 @@
-import os
-
 from django.conf import settings
 from django.utils.module_loading import import_string
 
@@ -41,8 +39,7 @@ class ServiceLocator:
 
     @staticmethod
     def is_testing():
-        testing_configurations = ["Testing"]
-        return os.environ.get("DJANGO_CONFIGURATION") in testing_configurations
+        return settings.ENVIRONMENT_NAME == "Testing"
 
     @classmethod
     def get_service(cls, service_name):

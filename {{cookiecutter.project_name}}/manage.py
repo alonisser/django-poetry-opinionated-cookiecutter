@@ -4,26 +4,14 @@
 import os
 import sys
 
-os.environ.setdefault("DJANGO_CONFIGURATION", "Development")
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "{{cookiecutter.__project_slug}}.settings")
-
-if sys.argv[0] and sys.argv[0].find("django_test_manage.py"):
-    import configurations
-
-    configurations.setup()
+from {{cookiecutter.__project_slug}}.settings import DEFAULT_SETTINGS_MODULE
 
 
 def main():
     """Run administrative tasks."""
-    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "{{cookiecutter.__project_slug}}.settings")
-    try:
-        from configurations.management import execute_from_command_line
-    except ImportError as exc:
-        raise ImportError(
-            "Couldn't import Django. Are you sure it's installed and "
-            "available on your PYTHONPATH environment variable? Did you "
-            "forget to activate a virtual environment?"
-        ) from exc
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", DEFAULT_SETTINGS_MODULE)
+    from django.core.management import execute_from_command_line
+
     execute_from_command_line(sys.argv)
 
 
