@@ -34,6 +34,8 @@ services:
     build:
       context: .
       dockerfile: ./ecs/Dockerfile
+    # Local development only: writes into host bind mounts owned by the host user.
+    user: root
 
     environment:
       - DJANGO_ALLOWED_HOSTS=web,localhost,127.0.0.1

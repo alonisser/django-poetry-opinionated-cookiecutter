@@ -1,5 +1,10 @@
 version: 0.2
 
+env:
+  variables:
+    # ecs/Dockerfile uses RUN --mount, which needs BuildKit.
+    DOCKER_BUILDKIT: "1"
+
 phases:
   pre_build:
     commands:
