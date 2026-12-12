@@ -22,29 +22,24 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      max-parallel: 4
-      matrix:
-        python-version: [ "3.14" ]
     steps:
       - name: Check out repository code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python-version }}
+      # Python comes from the root .python-version; dependencies from uv.lock.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install test dependencies
-        run: pip install -r requirements-dev.txt
+        run: uv sync --locked
 
+      # The generated project still uses Poetry until it moves to uv.
       - name: Install Poetry
         run: |
-          curl -fsS -o get-poetry.py https://install.python-poetry.org
-          python get-poetry.py -y
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          uv tool install poetry
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Run template tests (bake + generated-app smoke check)
-        run: pytest -v
+        run: uv run pytest -v
