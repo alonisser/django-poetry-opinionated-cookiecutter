@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">={{cookiecutter.python_version}},<{{cookiecutter.__max_python_version}}"
 # Lower bounds only: uv.lock pins the exact versions.
 dependencies = [
-    "Django=={{cookiecutter.django_version}}.*",
+    "Django>=6.1.4,<6.2",
     "django-environ>=0.14.0",
     "djangorestframework>=3.18.3",
     "django-filter>=26.2",
