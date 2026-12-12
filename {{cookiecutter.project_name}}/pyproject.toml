@@ -37,6 +37,8 @@ dev = [
 
 [tool.uv]
 package = false
+# The uv in ecs/Dockerfile must satisfy this (enforced by the template's tests).
+required-version = ">=0.9"
 
 [tool.ruff]
 line-length = 88
@@ -47,5 +49,5 @@ select = ["E", "F", "I", "UP", "B", "DJ"]
 ignore = ["E501"]
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "{{cookiecutter.__project_slug}}.settings"
-DJANGO_CONFIGURATION = "Testing"
+# Command-line options outrank DJANGO_* variables from the shell, CI or docker-compose.
+addopts = "--ds={{cookiecutter.__project_slug}}.settings --dc=Testing"

@@ -12,6 +12,14 @@ updates:
       - dependency-name: "ruff"
         update-types: [ "version-update:semver-patch" ]
 
+  # Base image and the pinned uv binary in ecs/Dockerfile.
+  - package-ecosystem: docker
+    directory: "/ecs"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
