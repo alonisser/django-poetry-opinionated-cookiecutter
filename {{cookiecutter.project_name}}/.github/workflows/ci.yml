@@ -8,7 +8,8 @@ on:
 
 {% raw %}concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  # Cancel superseded PR runs only, so a deploy on a pushed branch is never cut off.
+  # Cancel superseded PR runs only. A running deploy is never cut off; GitHub may still
+  # drop an older *queued* run on the same branch in favour of the newest commit.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 {% endraw %}
 permissions:
@@ -93,7 +94,7 @@ jobs:
 
 
 # Uncomment if you're on aws with code pipeline. Authentication uses GitHub OIDC, so no long-lived AWS keys are stored in the repo.
-#  deploy:
+#  deploy-aws:
 #    if: contains(fromJson('["refs/heads/prod"]'), github.ref)
 #    needs: [ test-job ]
 #    runs-on: ubuntu-latest
