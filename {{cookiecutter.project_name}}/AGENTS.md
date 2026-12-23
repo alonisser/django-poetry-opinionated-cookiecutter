@@ -32,6 +32,7 @@ Database: docker-compose publishes Postgres on port 5433. `Testing` defaults to 
 
 - Before implementing, write a short plan: what changes, the approach, and the risks.
 - Before finishing, run the checks in `.github/workflows/ci.yml`'s test job (ruff lint and format check, `manage.py check`, the missing-migrations check, pytest).
+- For an accessibility audit (WCAG 2.2 A/AA, Hebrew/RTL, Israeli standard IS 5568), use the external [accessibility-audit](https://github.com/ChenPeleg/skills/tree/main/skills/accessibility-audit) skill. If it isn't installed, ask the user to install it (steps in its README).
 
 ## Settings and Environments
 
