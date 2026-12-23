@@ -1,6 +1,37 @@
 # Plan: Modernize template to Python 3.15, uv, Django 6.1, a maintained settings library, and hardened CI
 
-Status: PLAN ONLY (nothing implemented). Research date: 2026-12-12. The user's decisions are recorded in the **Decision log** (after Research findings).
+Status: IMPLEMENTED in steps 2 to 8 (PRs #66 to #73). T21's real-repo checks are still open; see **Outcome**. Research date: 2026-12-12. The user's decisions are recorded in the **Decision log** (after Research findings); later changes are marked there and in **Outcome**.
+
+## Outcome (2026-12-12)
+
+| Step | PR | Tasks |
+|---|---|---|
+| 2 | #66 | T00, T03 to T06 |
+| 3 | #67 | T07, T08 |
+| 4 | #68 | T09 |
+| 5 | #69 | T10 to T14 |
+| 6 | #70 | T15 |
+| 7 | #71 | T16, T17, T18, T22 |
+| 8 | #72, #73 | T19 (#72), T20 (#73) |
+
+**Where the result differs from the plan:**
+
+| Planned | Shipped | Why |
+|---|---|---|
+| A `settings/` package with one module per environment, selected by `DJANGO_SETTINGS_MODULE` (D1) | One `settings.py`. `DJANGO_ENV` (Development, Testing, Staging, Production) selects the environment, and per-environment differences key off `IS_TESTING` / `IS_DEPLOYED` | The user preferred one file. `DJANGO_CONFIGURATION` could not be reused as the selector, because pytest-django treats it as django-configurations' variable |
+| Deployments keep local defaults | Fail closed: wsgi/asgi refuse to start without `DJANGO_ENV` (only `manage.py` defaults to Development). Staging and Production require `DJANGO_SECRET_KEY` and `DATABASE_URL`, and an unparseable security flag fails at startup | The user rejected a silent Development default |
+| Django pinned with `Django>=6.1.4,<6.2` | Same pin, in the generated `pyproject.toml` only; Django is not a cookiecutter option | The user wanted to add Django versions to the test matrix, not to generation |
+| Template CI reads the root `.python-version`, with no hard-coded matrix | An explicit `python` x `django` matrix (one entry each today). The tests bake for the matrix Python; a Django entry other than the pin is swapped into the baked project with `uv add "Django>=X.Ya0,<X.Y+1"`. A test keeps the defaults in the matrix | The user asked for a matrix that new versions can be added to |
+| Smoke tests run `migrate` on sqlite | `migrate` and the generated project's own pytest run on Postgres from `SMOKE_DATABASE_URL`: a `db` service in the template CI, and `docker compose up -d db` (new root `docker-compose.yml`, port 5434) locally. Skipped locally without it, failing in CI. The tests start no containers; Docker is only used to build the generated image | The user wanted CI and compose to provide the database, not the test code |
+| `check --deploy` with dummy secrets | `check --deploy --fail-level WARNING` passes for Staging and Production. Secure session and CSRF cookies; `X-Forwarded-Proto` is trusted when deployed; HSTS (`DJANGO_SECURE_HSTS_SECONDS`) and the https redirect (`DJANGO_SECURE_SSL_REDIRECT`, on by default for Heroku) are opt-in, and their warnings are silenced only while they are off | Decided in step 8 review |
+| `CLAUDE.md` stays a pointer to `AGENTS.md` (D7), with bake assertions on the agent docs | `CLAUDE.md` is removed, since Claude Code reads `AGENTS.md` natively. The agent-doc bake tests were dropped | The user's decision in #73 |
+| A pre-generation hook validating versions | None; only `post_gen_project.py` (lock and Procfile) | With Django no longer an option, the hook had nothing left worth checking |
+| The legacy pip-based tooling check | Removed in step 3 | Superseded by the uv tooling tests |
+
+**Still open (T21):**
+- `docker compose up --build` serving `/health_check` with 200 (manual, once).
+- A generated project pushed to a real GitHub repo, with its CI green and one run per push. This needs the user's go-ahead to create the repo.
+- The repo rename (Q6), as a separate step.
 
 ## Overview
 
@@ -22,47 +53,47 @@ Note: `U#` is the user-task number. `T##` is a task in the breakdown below.
 The template default is `python_version` = the G1 result: `3.15`, or `3.14` per D6. All checks run on a freshly baked project unless stated otherwise.
 
 **Python and tooling (U1, U2)**
-- [ ] The G1 decision and the per-package table are recorded in this plan (D6).
-- [ ] `cookiecutter.json` `python_version` defaults to the G1 result. The unused `__min_python_version` is removed, and the upper bound (`__max_python_version`) is kept.
-- [ ] Inside a generated project, `.python-version` is the interpreter pin and CI reads it. The Docker `FROM python:X-slim` tag is checked against it by a drift test in the generated project.
-- [ ] The template repo root `.python-version` matches the G1 result, and the template CI reads it through setup-uv. There is no hard-coded matrix version. If G1 chose 3.14, a non-blocking 3.15 preview job exists.
-- [ ] No `poetry` string remains anywhere in the repo. Check: `grep -rni poetry . --exclude-dir=.git --exclude-dir=ai_plans` returns nothing, apart from a CHANGELOG entry and the repo name, if the user keeps the name (see Q6).
-- [ ] The generated `pyproject.toml` is PEP 621 `[project]` with `[dependency-groups] dev`. It has no `[tool.poetry]`, and `uv.lock` exists right after baking (from the post-gen hook). Baking fails with a clear message when uv or the network is unavailable.
-- [ ] `requirements-dev.txt` and `pytest.ini` are gone. The template's test tooling lives in a root `pyproject.toml` with its own `uv.lock`.
-- [ ] `uv run ruff check .` and `uv run ruff format --check .` pass on the baked project, and both run in the generated CI. The rule set includes at least `E,F,I,UP,B,DJ`. `target-version` is inferred from `requires-python`, not set separately.
+- [x] The G1 decision and the per-package table are recorded in this plan (D6).
+- [x] `cookiecutter.json` `python_version` defaults to the G1 result. The unused `__min_python_version` is removed, and the upper bound (`__max_python_version`) is kept.
+- [x] Inside a generated project, `.python-version` is the interpreter pin and CI reads it. The Docker `FROM python:X-slim` tag is checked against it by a drift test in the generated project.
+- [x] The template repo root `.python-version` matches the G1 result. *Changed:* template CI runs an explicit `python` x `django` matrix, and a test keeps the template defaults in it (see Outcome).
+- [x] No `poetry` string remains anywhere in the repo. Check: `grep -rni poetry . --exclude-dir=.git --exclude-dir=ai_plans` returns nothing, apart from a CHANGELOG entry and the repo name, if the user keeps the name (see Q6). The template tests' lists of retired terms also name it.
+- [x] The generated `pyproject.toml` is PEP 621 `[project]` with `[dependency-groups] dev`. It has no `[tool.poetry]`, and `uv.lock` exists right after baking (from the post-gen hook). Baking fails with a clear message when uv or the network is unavailable.
+- [x] `requirements-dev.txt` and `pytest.ini` are gone. The template's test tooling lives in a root `pyproject.toml` with its own `uv.lock`.
+- [x] `uv run ruff check .` and `uv run ruff format --check .` pass on the baked project, and both run in the generated CI. The rule set includes at least `E,F,I,UP,B,DJ`. `target-version` is inferred from `requires-python`, not set separately.
 
 **Settings library (U3)**
-- [ ] `django-configurations` is replaced by django-environ, using a `settings/` package (base, development, testing, deployed, staging, production). Nothing in the repo still mentions `DJANGO_CONFIGURATION`, apart from the CHANGELOG migration note.
-- [ ] Each environment loads and passes `manage.py check` in a characterization test. `wsgi.py` and `asgi.py` import cleanly under each environment. `asgi.py` is broken today.
-- [ ] Environment-variable names that deployments use today keep working: `DATABASE_URL`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_SECRET_KEY`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_MEDIA_ROOT`, `S3_STORAGE`. Any rename is listed in the CHANGELOG.
-- [ ] `USER_TZ` is defined once (`DJANGO_USER_TZ`, default `Asia/Jerusalem`), and the middleware reads it from settings.
+- [x] `django-configurations` is replaced by django-environ. *Changed:* one `settings.py` selected by `DJANGO_ENV`, not a `settings/` package (see Outcome). `DJANGO_CONFIGURATION` remains only in the CHANGELOG migration note and the tests' retired-terms lists.
+- [x] Each environment loads and passes `manage.py check` in a characterization test. `wsgi.py` and `asgi.py` import cleanly under each environment. `asgi.py` is broken today.
+- [x] Environment-variable names that deployments use today keep working: `DATABASE_URL`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_SECRET_KEY`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_MEDIA_ROOT`, `S3_STORAGE`. Any rename is listed in the CHANGELOG.
+- [x] `USER_TZ` is defined once (`DJANGO_USER_TZ`, default `Asia/Jerusalem`), and the middleware reads it from settings.
 
 **Dependencies (U4)**
-- [ ] `Django>=6.1.4,<6.2`. All direct dependencies are at the latest versions that resolve on 3.15.
-- [ ] `uv lock --python 3.15` resolves with wheels only for compiled dependencies: `uv sync --no-build` succeeds in `python:3.15-slim`.
-- [ ] `manage.py makemigrations --check --dry-run` is clean. Dead settings are removed (`USE_L10N`). Duplicated `MIDDLEWARE` and `REST_FRAMEWORK` blocks are defined once.
-- [ ] Every response carries a `Content-Security-Policy-Report-Only` header, and a test checks it.
-- [ ] Compose and CI use `postgres:18`, the newest major on Amazon RDS. This is re-checked at implementation time.
-- [ ] A JWT-authenticated API request returns 200, not a login redirect, and a test checks it (T22).
+- [x] `Django>=6.1.4,<6.2`. All direct dependencies are at the latest versions that resolve on 3.15.
+- [x] `uv lock --python 3.15` resolves with wheels only for compiled dependencies: `uv sync --no-build` succeeds in `python:3.15-slim`.
+- [x] `manage.py makemigrations --check --dry-run` is clean. Dead settings are removed (`USE_L10N`). Duplicated `MIDDLEWARE` and `REST_FRAMEWORK` blocks are defined once.
+- [x] Every response carries a `Content-Security-Policy-Report-Only` header, and a test checks it.
+- [x] Compose and CI use `postgres:18`, the newest major on Amazon RDS. This is re-checked at implementation time.
+- [x] A JWT-authenticated API request returns 200, not a login redirect, and a test checks it (T22).
 
 **Verification (U5)**
-- [ ] `uv run pytest` passes in the template repo: fast tests plus the smoke tests. The smoke tests run `uv sync --locked`, ruff, `check`, `check --deploy` (production settings), `migrate`, `pytest` (pytest-django), and `makemigrations --check`.
-- [ ] `docker build -f ecs/Dockerfile .` succeeds on the baked project, and the image runs `python manage.py check` (`docker` marker).
+- [x] `uv run pytest` passes in the template repo: fast tests plus the smoke tests. The smoke tests run `uv sync --locked`, ruff, `check`, `check --deploy` (production settings), `migrate`, `pytest` (pytest-django), and `makemigrations --check`. `migrate` and pytest run on Postgres from `SMOKE_DATABASE_URL` (see Outcome).
+- [x] `docker build -f ecs/Dockerfile .` succeeds on the baked project, and the image runs `python manage.py check` (`docker` marker).
 - [ ] `docker compose up --build` serves `/health_check` with 200. This is a manual check, done once.
-- [ ] Template CI and baked-project CI are both green on a real PR.
+- [ ] Template CI and baked-project CI are both green on a real PR. Template CI is green on every PR (#66 to #73); the baked-project CI on a real repo is open (T21).
 
 **CI (U6)**
-- [ ] Every workflow in both repos has workflow-level `permissions: contents: read`, with job-level elevation only where needed.
-- [ ] Every `actions/checkout` sets `persist-credentials: false`, and every job has `timeout-minutes`.
-- [ ] Every action reference is pinned to a full commit SHA with a `# vX.Y.Z` comment. No `pull_request_target`. No `${{ github.event.* }}` interpolated inside `run:`.
-- [ ] Dependabot covers the `github-actions` and `uv` ecosystems in both repos.
-- [ ] `tests/test_workflows.py` enforces these rules on the template workflows and on the baked project's workflows. No extra lint tools are added (Q12).
-- [ ] One push to a PR branch produces exactly one workflow run per workflow. This is verified with `gh run list` (see Verification plan).
+- [x] Every workflow in both repos has workflow-level `permissions: contents: read`, with job-level elevation only where needed.
+- [x] Every `actions/checkout` sets `persist-credentials: false`, and every job has `timeout-minutes`.
+- [x] Every action reference is pinned to a full commit SHA with a `# vX.Y.Z` comment. No `pull_request_target`. No `${{ github.event.* }}` interpolated inside `run:`.
+- [x] Dependabot covers the `github-actions` and `uv` ecosystems in both repos.
+- [x] `tests/test_workflows.py` enforces these rules on the template workflows and on the baked project's workflows. No extra lint tools are added (Q12).
+- [ ] One push to a PR branch produces exactly one workflow run per workflow. This is verified with `gh run list` (see Verification plan). Verified for the template repo on #73's pushes; open for a baked project (T21).
 
 **Hygiene and agent docs (U7)**
-- [ ] `.claude/agent-memory/` is in the root `.gitignore` and in the generated project's `.gitignore`.
-- [ ] The generated project has no `KNOWLEDGEBASE.md`. `AGENTS.md` is the single agent doc, modernized with `claude-md-management:claude-md-improver`, and `CLAUDE.md` points to it. Bake tests assert that it doesn't contain `poetry`, `DJANGO_CONFIGURATION` or `make init-dev`.
-- [ ] The README title and description no longer say "poetry". The repo rename is a separate step.
+- [x] `.claude/agent-memory/` is in the root `.gitignore` and in the generated project's `.gitignore`.
+- [x] The generated project has no `KNOWLEDGEBASE.md`, and `AGENTS.md` is the single agent doc, modernized with `claude-md-management:claude-md-improver`. *Changed:* there is no `CLAUDE.md` (Claude Code reads `AGENTS.md` natively), and the agent-doc bake assertions were dropped (see Outcome).
+- [x] The README title and description no longer say "poetry". The repo rename is a separate step.
 
 ## Current state inventory
 
@@ -358,11 +389,20 @@ These are the user's answers from the 2026-12-12 design interview. They replace 
 | Q13 | Stale or broken deps | **Decide per package at G1.** Drop it if non-essential, replace it if a maintained alternative exists, otherwise pin to a fork. Record each decision in this plan. |
 | Q14 | JWT and `LoginRequiredMiddleware` | **In scope**: add a test and fix it if the test fails (T22). |
 | U7 | Repo hygiene | Gitignore `.claude/agent-memory/`. Merge `KNOWLEDGEBASE.md` into `AGENTS.md` and delete it. Modernize the agent docs with the `claude-md-management:claude-md-improver` skill. |
-| U1 | Python 3.15 vs 3.14 | **Decided at G1 using the criteria in D6.** 3.14 is an accepted fallback. |
+| U1 | Python 3.15 vs 3.14 | **Decided at G1 using the criteria in D6.** 3.14 is an accepted fallback. G1 result: 3.15. |
+| Q1 (amended, step 6) | Settings layout | **One `settings.py`**, environment selected by `DJANGO_ENV`. Deployments fail closed: no silent Development default, and the secret key and database URL are required when deployed. |
+| Step 7 | Version matrix | **Template CI runs a `python` x `django` matrix**, even with one entry each, so versions can be added. Django is pinned in the generated `pyproject.toml` and is not a cookiecutter option. |
+| Step 7 | Packages | **Ask before dropping any package.** django-querycount is kept. |
+| Step 7 | Heroku | **3.15 verified**: heroku-buildpack-python supports it (#2160) and defaults new apps to it (#2182). No 3.14 fallback note is needed. |
+| Step 7 | Test database | **CI service and root compose**, read through `SMOKE_DATABASE_URL`. The test code starts no containers. |
+| Step 8 | Deploy security | **Secure cookies on; HSTS and the https redirect opt-in**, with `check --deploy` clean. |
+| Step 8 | Agent docs | **No `CLAUDE.md`** and no agent-doc bake tests. |
 
 ## Decisions and recommendations
 
 ### D1. Settings library (U3): django-environ (decided)
+
+> **Changed in step 6 (#70):** the library choice stands, but the layout below was replaced by one `settings.py` selected by `DJANGO_ENV`. The settings-layout and file tables record the original plan. See **Outcome**.
 
 The evaluation that led to this choice:
 
@@ -466,7 +506,7 @@ The evaluation that led to this choice:
 | Security support until | about 2030-10 (PEP 745) | about 2031-10 (PEP 790) [Need to check exact dates] |
 | Django support | 6.0, 6.1 (and 5.2 LTS) | 6.1.3+ only |
 | Ecosystem classifiers (Dec 2026) | Declared by django-environ, cors-headers, whitenoise, dj-database-url, boto3, cookiecutter | Declared only by ruff and the compiled packages with wheels (psycopg-binary, Pillow, cryptography). Most pure-Python packages haven't added the classifier yet |
-| Tooling | Docker image, setup-uv, python-build-standalone, Heroku buildpack | Docker image, setup-uv and python-build-standalone are confirmed. Heroku buildpack is [Need to check] |
+| Tooling | Docker image, setup-uv, python-build-standalone, Heroku buildpack | Docker image, setup-uv and python-build-standalone are confirmed. Heroku buildpack: supported (#2160) and the default for new apps (#2182); v365 resolves 3.15 to 3.15.3 |
 | Upgrade cost later | One more minor bump within about 12 months | None for about 12 months |
 
 **G1 rule: go to 3.15 only if all of these hold.**
@@ -504,9 +544,9 @@ Runtime behaviour (the full test suite, JWT, S3 storage) is verified later in T1
 - **Docs merge**: `KNOWLEDGEBASE.md` is merged into the generated project's `AGENTS.md` and then deleted.
   - Keep only the facts that still hold after U1 to U4: uv commands, settings modules and env-var table, the test command, and the Docker flow.
   - Fix the `SECRET_KEY` vs `DJANGO_SECRET_KEY` error, and remove `make init-dev` and the "Never use uv" rule.
-  - `CLAUDE.md` stays a one-line pointer to `AGENTS.md`.
+  - `CLAUDE.md` stays a one-line pointer to `AGENTS.md`. *Changed in #73:* `CLAUDE.md` is removed, because Claude Code reads `AGENTS.md` natively.
 - **Modernize the docs**: run the `claude-md-management:claude-md-improver` skill on a **baked** project's `AGENTS.md` and `CLAUDE.md`, because the template has Jinja placeholders. Port the result back into the template with the `{{cookiecutter.*}}` variables put back.
-  - The fast bake test checks that `KNOWLEDGEBASE.md` is absent and that `AGENTS.md` contains no `poetry`, `DJANGO_CONFIGURATION` or `make`.
+  - The fast bake test checks that `KNOWLEDGEBASE.md` is absent and that `AGENTS.md` contains no `poetry`, `DJANGO_CONFIGURATION` or `make`. *Dropped in #73* at the user's request.
 
 ## Task breakdown
 
@@ -645,12 +685,12 @@ One PR per numbered step unless noted.
 
 1. **Spikes, no PR.** T01 (3.15 and 3.14) and T02. Append the per-package table and the G1 decision (D6) to this plan.
 2. **PR `chore/hygiene-and-ci-hardening`** (#66). T00, T03, T04, T05, T06. Independent, so it can merge during step 1. Review fixes: only PR runs are cancelled, so default-branch and deploy runs always finish; `prod` is added to the push branches for the AWS deploy; docs-only skip is limited to root-level `*.md`.
-3. **PR `chore/template-tooling-uv`.** T07, T08. Template CI keeps the Poetry install so the existing smoke test still runs.
-4. **PR `test/characterization`.** T09. Mark the asgi test `xfail(strict=True)` until T15 fixes it.
-5. **PR `feat/generated-uv`.** T10 to T14, at the current Python version. This removes Poetry entirely and moves to Postgres 18 and the drift test.
-6. **PR `feat/settings-django-environ`.** T15.
-7. **PR `feat/python-and-django-61`.** T16, T17, T18, T22. Needs G1.
-8. **PR `docs/agents-and-full-verification`.** T19, T20. T21 runs on this PR, which also gives the one-PR-one-run evidence.
+3. **PR `chore/template-tooling-uv`** (#67). T07, T08. Template CI keeps the Poetry install so the existing smoke test still runs.
+4. **PR `test/characterization`** (#68). T09. Mark the asgi test `xfail(strict=True)` until T15 fixes it.
+5. **PR `feat/generated-uv`** (#69). T10 to T14, at the current Python version. This removes Poetry entirely and moves to Postgres 18 and the drift test.
+6. **PR `feat/settings-django-environ`** (#70). T15.
+7. **PR `feat/python-and-django-61`** (#71). T16, T17, T18, T22. Needs G1.
+8. **PRs #72 (T19) and #73 (T20)**, split for review. T21 is partly open (see Outcome).
 
 ## Verification plan
 
@@ -718,7 +758,7 @@ gh run list --commit "$SHA" --json workflowName,event \
 | A compose bind mount hides the image venv | `UV_PROJECT_ENVIRONMENT=/opt/venv` (T12). |
 | Docker image tag and `.python-version` drift | Drift test in the generated project (T12), also run by the smoke test. |
 | Dependabot `uv` on a Jinja-templated pyproject with no lock | Keep `pip` for the template dir if `uv` errors (T10) [Need to check]. |
-| Heroku support for 3.15 and uv | [Need to check]; part of G1 criterion 4. |
+| Heroku support for 3.15 and uv | Verified in step 7: the buildpack supports 3.15 and installs from `uv.lock`. |
 | The JWT fix changes which views require login | The T22 test plus an assertion that a non-API page still redirects anonymous users. |
 | claude-md-improver output is written for one baked project | Port it back with Jinja variables, and add bake assertions for forbidden strings (T20). |
 
@@ -727,3 +767,4 @@ gh run list --commit "$SHA" --json workflowName,event \
 - Re-check the RDS release calendar for PostgreSQL 19 before T12.
 - Q2 (`psycopg[binary]`) was not asked; the default is applied.
 - The [Need to check] items above are resolved during T01, T02, T10, T12 and T22.
+- T21: the manual `docker compose up --build` check and the baked-project CI in a real repo (see Outcome).
